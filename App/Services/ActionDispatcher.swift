@@ -45,10 +45,10 @@ final class ActionDispatcher {
         case .previousPhoto:
             center.moveAnchor(by: -1)
         case .moveUp:
-            guard center.viewMode == .grid || source == .midi else { return }
+            guard center.viewMode.showsGrid || source == .midi else { return }
             center.moveAnchorByRow(-1)
         case .moveDown:
-            guard center.viewMode == .grid || source == .midi else { return }
+            guard center.viewMode.showsGrid || source == .midi else { return }
             center.moveAnchorByRow(1)
         case .selectAll:
             center.selectAllVisible()
@@ -59,11 +59,11 @@ final class ActionDispatcher {
         case .rotate:
             controller.rotatePhotos(ids: Array(center.selection.selectedIds))
         case .viewGrid:
-            center.viewMode = .grid
+            center.showGrid()
         case .viewSingle:
             center.viewMode = .single
         case .toggleViewMode:
-            center.viewMode.toggle()
+            center.toggleViewMode()
         case .rate0, .rate1, .rate2, .rate3, .rate4, .rate5:
             let stars = action.absoluteRating!
             controller.updateRatings(ids: Array(center.selection.selectedIds)) { _ in stars }

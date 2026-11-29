@@ -18,6 +18,7 @@ final class GridViewItem: NSCollectionViewItem {
     func configure(
         photo: GridPhoto,
         bucket: Int,
+        fitsWhole: Bool,
         isSelected: Bool,
         selectionColor: NSColor,
         pipeline: ThumbnailPipeline,
@@ -28,6 +29,7 @@ final class GridViewItem: NSCollectionViewItem {
         photoId = photo.id
         itemView.onClick = { modifiers, clickCount in onClick(photo.id, modifiers, clickCount) }
         itemView.dragURLs = { dragURLs(photo.id) }
+        itemView.setFitsWhole(fitsWhole)
         itemView.setOrientation(photo.orientation)
         setSelected(isSelected, color: selectionColor)
         loadTask?.cancel()
@@ -54,6 +56,10 @@ final class GridViewItem: NSCollectionViewItem {
 
     func setSelected(_ selected: Bool, color: NSColor) {
         itemView.setSelectedVisual(selected, color: color)
+    }
+
+    func setFitsWhole(_ fitsWhole: Bool) {
+        itemView.setFitsWhole(fitsWhole)
     }
 
     /// Value-only refresh for an already-configured item — rotation updates the
@@ -90,6 +96,9 @@ final class GridItemView: NSView, NSDraggingSource {
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
     private var imageSize = CGSize.zero
+    /// U60: show the whole photo centred in the cell (aspect fit) instead of
+    /// the filling top-aligned crop.
+    private var fitsWhole = false
 
     init() {
         super.init(frame: .zero)
@@ -107,15 +116,22 @@ final class GridItemView: NSView, NSDraggingSource {
         imageSize = image.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
         CATransaction.withoutAnimation {
             imageLayer.contents = image
-            applyCrop()
+            layoutImageLayer()
         }
     }
 
     func setOrientation(_ orientation: Int) {
         transform = OrientationTransform.forEXIF(orientation)
         CATransaction.withoutAnimation {
-            applyTransform()
-            applyCrop()
+            layoutImageLayer()
+        }
+    }
+
+    func setFitsWhole(_ fits: Bool) {
+        guard fits != fitsWhole else { return }
+        fitsWhole = fits
+        CATransaction.withoutAnimation {
+            layoutImageLayer()
         }
     }
 
@@ -133,9 +149,33 @@ final class GridItemView: NSView, NSDraggingSource {
     override func layout() {
         super.layout()
         CATransaction.withoutAnimation {
-            imageLayer.frame = bounds
-            applyTransform()
+            layoutImageLayer()
         }
+    }
+
+    /// Fill (default): the layer covers the cell and `applyCrop` picks the
+    /// square source region. Fit (U60): the layer takes the photo's own
+    /// aspect, as large as the cell allows, centred — sized in the STORED
+    /// bitmap's space, so for a 90°/270° orientation the sides are swapped
+    /// before the transform turns it upright.
+    private func layoutImageLayer() {
+        var size = bounds.size
+        if fitsWhole, imageSize.width > 0, imageSize.height > 0,
+           bounds.width > 0, bounds.height > 0 {
+            let swaps = transform.swapsDimensions
+            let displayed = swaps
+                ? CGSize(width: imageSize.height, height: imageSize.width) : imageSize
+            let scale = min(bounds.width / displayed.width, bounds.height / displayed.height)
+            // Whole points: a layer on a fractional boundary draws soft edges.
+            size = CGSize(
+                width: (imageSize.width * scale).rounded(),
+                height: (imageSize.height * scale).rounded()
+            )
+        }
+        imageLayer.bounds = CGRect(origin: .zero, size: size)
+        imageLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        applyTransform()
+        applyCrop()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -211,6 +251,10 @@ final class GridItemView: NSView, NSDraggingSource {
     /// flipped, so the bitmap's top row lives at unit-rect y = 1.
     private func applyCrop() {
         guard imageSize.width > 0, imageSize.height > 0 else { return }
+        if fitsWhole {
+            imageLayer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+            return
+        }
         let side = min(imageSize.width, imageSize.height)
         let sw = side / imageSize.width
         let sh = side / imageSize.height

@@ -17,7 +17,8 @@ import BallastCore
 /// BV_TEST_VLM=<n> (U49: saves the starter profile with test keywords, runs the
 /// selected model over the first n visible photos, prints replies + counts) ·
 /// BV_TEST_STEP9=1 (search + keyword-shortcut flow) ·
-/// BV_TEST_SINGLE=1 (single view, no quit) ·
+/// BV_TEST_SINGLE=1 (single view, no quit) · BV_TEST_FIT=1 (U60 whole-photo
+/// grid, no quit) ·
 /// BV_TEST_ROTATE=<n> (rotate anchor n times, no quit) · BV_TEST_CLOSE=1
 /// · BV_TEST_QUIT=1
 enum TestHooks {
@@ -169,6 +170,10 @@ enum TestHooks {
             dispatcher.dispatch(.app(.nextPhoto))
             dispatcher.dispatch(.app(.viewSingle))
             printCullState(controller, center, label: "single")
+        }
+        // Visual check: the whole-photo grid style (U60), no quit.
+        if env["BV_TEST_FIT"] != nil {
+            center.viewMode = .fit
         }
         // Visual check: rotate the anchor N times (Q5 transform-sign check).
         if let turns = env["BV_TEST_ROTATE"].flatMap(Int.init) {

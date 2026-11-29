@@ -73,6 +73,7 @@ struct PhotoGridView: NSViewRepresentable {
         context.coordinator.apply(
             photos: photos,
             columnCount: viewModel.columnCount,
+            fitsWhole: viewModel.gridMode == .fit,
             selectionColor: selectionColor,
             selection: viewModel.selection,
             pipeline: pipeline,
@@ -101,6 +102,8 @@ struct PhotoGridView: NSViewRepresentable {
         private var selectionColor: NSColor = .controlAccentColor
         private var pipeline: ThumbnailPipeline?
         private var isVisible = true
+        /// U60: cells show the whole photo instead of a filling crop.
+        private var fitsWhole = false
         /// Selection visuals/scroll skipped while hidden — applied on reveal.
         private var needsVisibleSync = false
 
@@ -111,12 +114,23 @@ struct PhotoGridView: NSViewRepresentable {
         func apply(
             photos newPhotos: [GridPhoto],
             columnCount: Int,
+            fitsWhole newFitsWhole: Bool,
             selectionColor newSelectionColor: NSColor,
             selection newSelection: SelectionModel,
             pipeline: ThumbnailPipeline,
             isVisible newIsVisible: Bool
         ) {
             self.pipeline = pipeline
+            if fitsWhole != newFitsWhole {
+                // Same geometry, same bitmaps — only the realized cells
+                // redraw; cells realized later pick the flag up in configure.
+                fitsWhole = newFitsWhole
+                if let collectionView {
+                    for case let item as GridViewItem in collectionView.visibleItems() {
+                        item.setFitsWhole(newFitsWhole)
+                    }
+                }
+            }
             let becameVisible = !isVisible && newIsVisible
             if isVisible && !newIsVisible {
                 // Hidden under the single view: in-flight prefetches would
@@ -306,6 +320,7 @@ struct PhotoGridView: NSViewRepresentable {
             item.configure(
                 photo: photo,
                 bucket: bucket,
+                fitsWhole: fitsWhole,
                 isSelected: selection.isSelected(photo.id),
                 selectionColor: selectionColor,
                 pipeline: pipeline,

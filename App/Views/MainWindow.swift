@@ -264,7 +264,7 @@ struct MainWindow: View {
     private var centerContent: some View {
         let photos = center.visiblePhotos
         if let pipeline = controller.thumbnails {
-            let isGrid = center.viewMode == .grid
+            let isGrid = center.viewMode.showsGrid
             // The grid lives for as long as the pipeline does and is only
             // HIDDEN — in single mode and while the visible list is empty.
             // Swapping it out rebuilt the NSCollectionView (new coordinator,
@@ -289,7 +289,7 @@ struct MainWindow: View {
                         photo: center.anchorPhoto,
                         neighbors: center.anchorNeighbors,
                         pipeline: pipeline,
-                        onDoubleClick: { center.viewMode = .grid }
+                        onDoubleClick: { center.showGrid() }
                     )
                 }
             }
@@ -453,13 +453,18 @@ private struct BottomBar: View {
         return HStack {
             Picker("View Mode", selection: $center.viewMode) {
                 Image(systemName: "square.grid.2x2").tag(ViewMode.grid)
+                    .help("Grid: thumbnails fill their cells")
+                // U60: same grid, photos shown whole.
+                Image(systemName: "rectangle.grid.2x2").tag(ViewMode.fit)
+                    .help("Grid: whole photos, portrait and landscape")
                 Image(systemName: "rectangle").tag(ViewMode.single)
+                    .help("Single photo")
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
 
-            if center.viewMode == .grid {
+            if center.viewMode.showsGrid {
                 SearchField(center: center, controller: controller)
 
                 RatingFilterControl(center: center)

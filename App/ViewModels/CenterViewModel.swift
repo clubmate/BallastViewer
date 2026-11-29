@@ -10,12 +10,14 @@ struct GridPhoto: Identifiable, Hashable, Sendable {
     let orientation: Int
 }
 
+/// `grid` = square cells filled by a crop of the photo, `fit` = the same
+/// cells with the photo shown whole inside (U60), `single` = one photo. The
+/// first two share the grid view and differ only in how a cell draws.
 enum ViewMode: Equatable {
-    case grid, single
+    case grid, fit, single
 
-    mutating func toggle() {
-        self = self == .grid ? .single : .grid
-    }
+    /// True for both grid styles.
+    var showsGrid: Bool { self != .single }
 }
 
 /// State of the centre pane: view mode, sort, the filtered+sorted visible list,
@@ -26,7 +28,24 @@ final class CenterViewModel {
     @ObservationIgnored private unowned let controller: LibraryController
 
     var viewMode: ViewMode = .grid {
-        didSet { if oldValue != viewMode { updateControlSurface() } }
+        didSet {
+            guard oldValue != viewMode else { return }
+            if viewMode.showsGrid { gridMode = viewMode }
+            updateControlSurface()
+        }
+    }
+    /// The grid style in use — the current mode, or the one the single view
+    /// returns to (Escape, double-click, toggle). Session-only like the
+    /// column count (Q24).
+    private(set) var gridMode: ViewMode = .grid
+
+    /// Escape / double-click in single view: back to the grid style last used.
+    func showGrid() {
+        if viewMode == .single { viewMode = gridMode }
+    }
+
+    func toggleViewMode() {
+        viewMode = viewMode == .single ? gridMode : .single
     }
     /// 1–10, default 5 (spec §9.3). Session-only by design (Q24).
     var columnCount = 5
@@ -136,7 +155,7 @@ final class CenterViewModel {
 
     /// "s": the search field lives in the grid bar (U5) — switch there first.
     func requestSearchFocus() {
-        if viewMode != .grid { viewMode = .grid }
+        showGrid()
         focusSearchRequest += 1
     }
 
@@ -266,7 +285,7 @@ final class CenterViewModel {
     /// mass-selection can never sit behind the single view and swallow a
     /// rating press. The anchor stays put.
     func selectAllVisible() {
-        guard viewMode == .grid, !visiblePhotos.isEmpty else { return }
+        guard viewMode.showsGrid, !visiblePhotos.isEmpty else { return }
         selection.selectAll(visiblePhotos.map(\.id))
         updateControlSurface()
     }
