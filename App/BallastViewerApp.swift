@@ -96,7 +96,9 @@ struct BallastViewerApp: App {
             }
             LibraryCommands(controller: controller, settingsRouter: settingsRouter, backup: backup)
             PhotoCommands(center: center, dispatcher: dispatcher, keyMap: keyMap)
-            ViewCommands(center: center, dispatcher: dispatcher, keyMap: keyMap)
+            ViewCommands(
+                center: center, dispatcher: dispatcher, keyMap: keyMap, keywordPanel: keywordPanel
+            )
             // U50: the AI menu — present only while Settings ▸ AI is switched on.
             AICommands(
                 controller: controller, center: center, models: vlmModels,

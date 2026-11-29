@@ -13,6 +13,15 @@ import Observation
 final class KeywordPanelModel {
     @ObservationIgnored private unowned let controller: LibraryController
 
+    /// U62: the whole section (header included) can be taken out of the
+    /// inspector — View ▸ Hide/Show Keyword Browser. Persisted app-wide;
+    /// default shown. Independent of `isExpanded`, which comes back as it was.
+    var isSectionVisible: Bool {
+        didSet {
+            guard oldValue != isSectionVisible else { return }
+            UserDefaults.standard.set(isSectionVisible, forKey: Self.visibleKey)
+        }
+    }
     /// Section expansion; default collapsed.
     var isExpanded: Bool {
         didSet {
@@ -41,9 +50,11 @@ final class KeywordPanelModel {
 
     private static let expandedKey = "keywordSectionExpanded"
     private static let heightKey = "keywordSectionHeight"
+    private static let visibleKey = "keywordSectionVisible"
 
     init(controller: LibraryController) {
         self.controller = controller
+        isSectionVisible = UserDefaults.standard.object(forKey: Self.visibleKey) as? Bool ?? true
         isExpanded = UserDefaults.standard.bool(forKey: Self.expandedKey)
         sectionHeight = UserDefaults.standard.double(forKey: Self.heightKey)
         controller.addCatalogObserver { [weak self] event in

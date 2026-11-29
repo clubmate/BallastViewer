@@ -1,13 +1,14 @@
 import BallastCore
 import SwiftUI
 
-/// The View menu items (spec §14.3): three panel toggles whose titles reflect
+/// The View menu items (spec §14.3, plus the U62 keyword-browser toggle): three panel toggles whose titles reflect
 /// the current state and whose shortcuts come live from the key map. Added to
 /// the system View menu rather than a second custom one.
 struct ViewCommands: Commands {
     let center: CenterViewModel
     let dispatcher: ActionDispatcher
     let keyMap: KeyMapStore
+    let keywordPanel: KeywordPanelModel
 
     var body: some Commands {
         CommandGroup(after: .sidebar) {
@@ -15,6 +16,16 @@ struct ViewCommands: Commands {
             toggle(shown: center.showLeftPanel, name: "Left Panel", action: .toggleLeftPanel)
             toggle(shown: center.showRightPanel, name: "Right Panel", action: .toggleRightPanel)
             toggle(shown: center.showBottomPanel, name: "Bottom Panel", action: .toggleBottomPanel)
+            Divider()
+            // U62: the keyword tree at the bottom of the right panel. No
+            // shortcut — not an AppAction, so nothing to remap.
+            Button(keywordPanel.isSectionVisible ? "Hide Keyword Browser" : "Show Keyword Browser") {
+                keywordPanel.isSectionVisible.toggle()
+                // Showing it inside a hidden panel would look like nothing happened.
+                if keywordPanel.isSectionVisible, !center.showRightPanel {
+                    center.showRightPanel = true
+                }
+            }
         }
     }
 
