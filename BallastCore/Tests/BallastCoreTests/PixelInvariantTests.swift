@@ -216,7 +216,7 @@ struct PixelInvariantTests {
         #expect(MetadataReader.read(from: url).orientation == 8)
     }
 
-    // MARK: BallastPicker write path (rotation written straight to the file)
+    // MARK: Picker write path (rotation written straight to the file)
 
     @Test(arguments: [UTType.jpeg, UTType.png])
     func pickerOrientationWriteKeepsImageData(type: UTType) throws {

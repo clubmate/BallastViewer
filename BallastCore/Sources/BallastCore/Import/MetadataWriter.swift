@@ -28,7 +28,7 @@ public enum MetadataWriteError: Error {
 ///
 /// `write` is the automatic write-through (`MetadataWriteThrough` in the app:
 /// every keyword/rating/rotation change lands in the file seconds later);
-/// `writeOrientation` is the BallastPicker's rotation. No other code writes
+/// `writeOrientation` is the Picker's rotation. No other code writes
 /// image files.
 ///
 /// Orientation (U52, user decision 2026-09-05 — until then library-only):

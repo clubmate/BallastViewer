@@ -2,7 +2,7 @@ import AppKit
 import BallastCore
 import ImageIO
 
-/// State of the BallastPicker utility window — a first-pass selection tool
+/// State of the Picker utility window — a first-pass selection tool
 /// for freshly developed scans. Deliberately decoupled from the library: no
 /// database, no catalog, no key map, no MIDI. It works straight on the file
 /// system: folders inside a chosen root, one photo at a time, Enter moves the
@@ -30,7 +30,7 @@ final class PhotoPickerModel {
     var isFolderInOpenLibrary: (URL) -> Bool = { _ in false }
 
     private static let libraryFolderNotice =
-        "This folder is part of the open library — BallastPicker moves files and would break the catalog."
+        "This folder is part of the open library — Picker moves files and would break the catalog."
 
     /// The window whose key events drive the picker (registered by the view),
     /// mirroring the ShortcutMonitor whitelist pattern for the main window.

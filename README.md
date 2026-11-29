@@ -69,7 +69,7 @@ BallastViewer is a keyboard-first tool for the unglamorous part of photography: 
 - Map any pad or key to ratings, navigation, view switching, or keyword toggles.
 - **LED feedback** mirrors the current photo's state on your controller; hot-plugging supported.
 
-### BallastPicker
+### Picker
 
 - A standalone first-pass picker (⇧⌘P): browse a folder tree, step through photos, rotate losslessly, and move keepers into an `_auswahl` subfolder — before anything enters a library.
 

@@ -3,7 +3,7 @@ import SwiftUI
 /// The Library menu, U14: a plain switcher — one entry per known library with
 /// a checkmark on the open one, plus a jump into Settings ▸ Libraries. All
 /// management (create, open, folders) lives in Settings; day-to-day import
-/// still works via folder drag & drop and the sidebar button. BallastPicker
+/// still works via folder drag & drop and the sidebar button. Picker
 /// (U16) sits here too: it is the tool used before a folder joins a library.
 struct LibraryCommands: Commands {
     let controller: LibraryController
@@ -68,7 +68,7 @@ struct LibraryCommands: Commands {
             Divider()
             Button("Canvas") { openWindow(id: CanvasWindow.id) }
                 .keyboardShortcut("c", modifiers: [.shift, .command])
-            Button("BallastPicker") { openWindow(id: "photoPicker") }
+            Button("Picker") { openWindow(id: "photoPicker") }
                 .keyboardShortcut("p", modifiers: [.shift, .command])
         }
     }

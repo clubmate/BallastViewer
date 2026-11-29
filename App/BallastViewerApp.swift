@@ -133,7 +133,7 @@ struct BallastViewerApp: App {
 
         // Standalone first-pass selection utility — shares nothing with the
         // library window except the image surface.
-        Window("BallastPicker", id: "photoPicker") {
+        Window("Picker", id: "photoPicker") {
             PhotoPickerWindow(model: photoPicker)
         }
         .defaultSize(width: 1100, height: 750)

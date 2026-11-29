@@ -263,7 +263,7 @@ extension LibraryController {
 
     /// Whether `url` is catalogued by the open library: a registered folder
     /// itself, or a descendant of a recursive one. Read-only; used by the
-    /// BallastPicker guard (U16) — the picker moves files, which would break
+    /// Picker guard (U16) — the picker moves files, which would break
     /// the catalog's paths.
     func isFolderInOpenLibrary(_ url: URL) -> Bool {
         guard let folders = snapshot?.folders, !folders.isEmpty else { return false }
