@@ -23,9 +23,7 @@ struct RecentKeywordsSection: View {
         // Already on every selected photo: nothing left to assign.
         let assigned = Set(summary.chips.filter { !$0.isPending }.map(\.id))
         VStack(spacing: 0) {
-            if chips.isEmpty {
-                Divider()
-            } else {
+            if model.isExpanded, !chips.isEmpty {
                 // Like the keyword browser: drag the top edge to resize.
                 SectionResizeHandle(
                     height: Binding(
@@ -35,16 +33,27 @@ struct RecentKeywordsSection: View {
                     current: listHeight(rows: chips.count),
                     range: heightRange
                 )
+            } else {
+                Divider()
             }
-            HStack(spacing: 4) {
-                Text("RECENT KEYWORDS")
-                    .font(.caption.weight(.semibold))
-                Spacer(minLength: 0)
+            // Click folds the block down to this header and back.
+            Button {
+                model.isExpanded.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Text("RECENT KEYWORDS")
+                        .font(.caption.weight(.semibold))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            if chips.isEmpty {
+            .buttonStyle(.plain)
+            if !model.isExpanded {
+                EmptyView()
+            } else if chips.isEmpty {
                 Text("Keywords you assign appear here")
                     .font(.caption)
                     .italic()

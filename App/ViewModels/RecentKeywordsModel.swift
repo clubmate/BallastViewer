@@ -21,6 +21,15 @@ final class RecentKeywordsModel {
         }
     }
 
+    /// Click on the header folds the block down to the header, like the
+    /// keyword browser. Persisted app-wide; default expanded.
+    var isExpanded: Bool {
+        didSet {
+            guard oldValue != isExpanded else { return }
+            UserDefaults.standard.set(isExpanded, forKey: Self.expandedKey)
+        }
+    }
+
     /// Height of the list in points, set by dragging the block's top edge;
     /// 0 = unset → as tall as its rows (capped). Persisted app-wide.
     var sectionHeight: Double {
@@ -30,6 +39,7 @@ final class RecentKeywordsModel {
         }
     }
 
+    private static let expandedKey = "recentKeywordsExpanded"
     private static let heightKey = "recentKeywordsHeight"
     private static let visibleKey = "recentKeywordsVisible"
     private static func storageKey(_ uuid: String) -> String { "recentKeywords.\(uuid)" }
@@ -37,6 +47,7 @@ final class RecentKeywordsModel {
     init(controller: LibraryController) {
         self.controller = controller
         isSectionVisible = UserDefaults.standard.object(forKey: Self.visibleKey) as? Bool ?? true
+        isExpanded = UserDefaults.standard.object(forKey: Self.expandedKey) as? Bool ?? true
         sectionHeight = UserDefaults.standard.double(forKey: Self.heightKey)
         controller.keywordAssigned = { [weak self] id in self?.record(id) }
         controller.addCatalogObserver { [weak self] event in
