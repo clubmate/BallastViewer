@@ -455,7 +455,7 @@ private struct BottomBar: View {
                 Image(systemName: "square.grid.2x2").tag(ViewMode.grid)
                     .help("Grid: thumbnails fill their cells")
                 // U60: same grid, photos shown whole.
-                Image(systemName: "rectangle.grid.2x2").tag(ViewMode.fit)
+                Image(systemName: "rectangle.3.group").tag(ViewMode.fit)
                     .help("Grid: whole photos, portrait and landscape")
                 Image(systemName: "rectangle").tag(ViewMode.single)
                     .help("Single photo")
