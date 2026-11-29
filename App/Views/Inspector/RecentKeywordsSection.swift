@@ -16,6 +16,7 @@ struct RecentKeywordsSection: View {
 
     private static let rowHeight: CGFloat = 40
     private static let rowSpacing: CGFloat = 6
+    private static let topInset: CGFloat = 6
 
     var body: some View {
         let chips = model.chips()
@@ -69,6 +70,10 @@ struct RecentKeywordsSection: View {
                         }
                     }
                     .padding(.horizontal, 10)
+                    // Same breathing room below the header as the keyword
+                    // browser's first row has (its text sits 5–6 pt inside a
+                    // 24 pt row; a chip's outline starts at its very top).
+                    .padding(.top, Self.topInset)
                     .padding(.bottom, 8)
                 }
                 .frame(height: listHeight(rows: chips.count))
@@ -78,7 +83,7 @@ struct RecentKeywordsSection: View {
 
     /// One row at least; at most what leaves the fields above usable.
     private var heightRange: ClosedRange<CGFloat> {
-        let lower = Self.rowHeight + 8
+        let lower = Self.rowHeight + 8 + Self.topInset
         return lower...max(lower, panelHeight * 0.6)
     }
 
@@ -89,7 +94,7 @@ struct RecentKeywordsSection: View {
         if stored > 0 {
             return min(heightRange.upperBound, max(heightRange.lowerBound, stored))
         }
-        let content = CGFloat(rows) * (Self.rowHeight + Self.rowSpacing) + 2
+        let content = CGFloat(rows) * (Self.rowHeight + Self.rowSpacing) + 2 + Self.topInset
         return min(content, max(heightRange.lowerBound, panelHeight * 0.4))
     }
 
