@@ -289,6 +289,35 @@ public enum LibrarySchema {
             }
         }
 
+        migrator.registerMigration("v12-canvas") { db in
+            // U61: free-form boards of photos. Text ids (UUIDs generated in
+            // memory, see CanvasRecord). Both cascades matter: a deleted
+            // canvas takes its items, and a photo leaving the library
+            // (folder removal) leaves every canvas.
+            try db.create(table: "canvas") { t in
+                t.primaryKey("id", .text)
+                t.column("name", .text).notNull()
+                t.column("background", .text).notNull().defaults(to: "white")
+                t.column("centerX", .double).notNull().defaults(to: 0)
+                t.column("centerY", .double).notNull().defaults(to: 0)
+                t.column("zoom", .double).notNull().defaults(to: 1)
+                t.column("createdAt", .datetime).notNull()
+                t.column("lastOpenedAt", .datetime).notNull()
+            }
+            try db.create(table: "canvasItem") { t in
+                t.primaryKey("id", .text)
+                t.column("canvasId", .text).notNull().indexed()
+                    .references("canvas", onDelete: .cascade)
+                t.column("photoId", .integer).notNull().indexed()
+                    .references("photo", onDelete: .cascade)
+                t.column("x", .double).notNull()
+                t.column("y", .double).notNull()
+                t.column("width", .double).notNull()
+                t.column("height", .double).notNull()
+                t.column("z", .integer).notNull().defaults(to: 0)
+            }
+        }
+
         return migrator
     }
 

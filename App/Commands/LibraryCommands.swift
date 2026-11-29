@@ -66,6 +66,8 @@ struct LibraryCommands: Commands {
                 openSettings()
             }
             Divider()
+            Button("Canvas") { openWindow(id: CanvasWindow.id) }
+                .keyboardShortcut("c", modifiers: [.shift, .command])
             Button("BallastPicker") { openWindow(id: "photoPicker") }
                 .keyboardShortcut("p", modifiers: [.shift, .command])
         }

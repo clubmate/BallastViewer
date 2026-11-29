@@ -3,10 +3,15 @@ import BallastCore
 import SwiftUI
 
 /// Right panel per spec §9.8: filename, rating stars, ADD KEYWORD with
-/// autocomplete, assigned chips (intersection, Q14), Reveal in Finder footer.
+/// autocomplete, assigned chips (intersection, Q14), footer with Add to Canvas (U61) and
+/// Reveal in Finder.
 struct InspectorView: View {
     @Environment(LibraryController.self) private var controller
     @Environment(CenterViewModel.self) private var center
+    @Environment(CanvasStore.self) private var canvasStore
+    @Environment(\.openWindow) private var openWindow
+    /// Brief confirmation on the Add to Canvas button.
+    @State private var addedToCanvas = false
 
     @State private var keywordInput = ""
     @State private var highlight = AutocompleteHighlight()
@@ -308,11 +313,33 @@ struct InspectorView: View {
         )
     }
 
-    // MARK: Footer (Reveal in Finder)
+    // MARK: Footer (Add to Canvas, Reveal in Finder)
 
     private func footer(hasSelection: Bool) -> some View {
         HStack(spacing: 12) {
             Spacer()
+            Button {
+                // U61: the anchor photo goes onto the canvas opened last
+                // (the first one is created on the spot).
+                guard let anchorId = center.selection.anchorId else { return }
+                Task {
+                    guard await canvasStore.addPhoto(id: anchorId) else { return }
+                    // Show the window the first time; once it is open it
+                    // stays where the user put it and just updates, so
+                    // collecting photos does not steal the focus each time.
+                    let isOpen = NSApp.windows.contains {
+                        $0.isVisible && $0.identifier?.rawValue.hasPrefix(CanvasWindow.id) == true
+                    }
+                    if !isOpen { openWindow(id: CanvasWindow.id) }
+                    addedToCanvas = true
+                    try? await Task.sleep(for: .seconds(1))
+                    addedToCanvas = false
+                }
+            } label: {
+                Image(systemName: addedToCanvas ? "checkmark" : "plus.rectangle.on.rectangle")
+            }
+            .buttonStyle(.borderless)
+            .help("Add to Canvas")
             Button {
                 // Acts on the anchor — the "first" selected photo (spec §9.8).
                 if let anchorId = center.selection.anchorId,

@@ -686,6 +686,21 @@ final class CenterViewModel {
         }
     }
 
+    /// U61: the canvas's "Show in Library" — selects the photo, widening the
+    /// view to ALL PHOTOS without search or rating filter when the current
+    /// one hides it.
+    func reveal(photoId: Int64) {
+        if visibleIndexById[photoId] == nil {
+            if !searchText.isEmpty { searchText = "" }
+            if ratingFilter != nil { ratingFilter = nil }
+            applySearchNow()
+            selectSidebarItem(.allPhotos)
+        }
+        guard visibleIndexById[photoId] != nil else { return }
+        selection.selectSingle(photoId)
+        updateControlSurface()
+    }
+
     // MARK: Anchor lookups (single view, position indicator)
 
     var anchorPhoto: GridPhoto? {

@@ -20,6 +20,7 @@ struct BallastViewerApp: App {
     @State private var vlmModels = VLMModelStore()
     @State private var autoTagRunner = AutoTagRunner()
     @State private var backup = BackupService()
+    @State private var canvasStore: CanvasStore
 
     init() {
         // U42: BEFORE anything reads UserDefaults — the sandboxed builds kept
@@ -42,6 +43,7 @@ struct BallastViewerApp: App {
         _dispatcher = State(initialValue: dispatcher)
         _shortcutMonitor = State(initialValue: ShortcutMonitor(keyMap: keyMap, dispatcher: dispatcher))
         _keywordPanel = State(initialValue: KeywordPanelModel(controller: controller))
+        _canvasStore = State(initialValue: CanvasStore(controller: controller))
         _midiService = State(initialValue: MidiService(
             midiMap: midiMap, appearance: appearance, dispatcher: dispatcher, center: center
         ))
@@ -73,7 +75,9 @@ struct BallastViewerApp: App {
                 .environment(autoTagRunner)
                 .environment(backup)
                 .environment(settingsRouter)
+                .environment(canvasStore)
                 .background(PhotoPickerAutoOpen())
+                .background(CanvasAutoOpen(store: canvasStore, center: center))
                 .task {
                     await TestHooks.runIfRequested(
                         controller, center: center, sidebar: sidebar,
@@ -111,6 +115,16 @@ struct BallastViewerApp: App {
         }
         .defaultSize(width: 1040, height: 720)
 
+        // U61: free-form boards of the library's photos.
+        Window("Canvas", id: CanvasWindow.id) {
+            CanvasWindow()
+                .environment(controller)
+                .environment(center)
+                .environment(appearance)
+                .environment(canvasStore)
+        }
+        .defaultSize(width: 1100, height: 750)
+
         // Standalone first-pass selection utility — shares nothing with the
         // library window except the image surface.
         Window("BallastPicker", id: "photoPicker") {
@@ -145,6 +159,34 @@ private struct PhotoPickerAutoOpen: View {
             if ProcessInfo.processInfo.environment["BV_TEST_PICKER_ROOT"] != nil {
                 openWindow(id: "photoPicker")
             }
+            #endif
+        }
+    }
+}
+
+/// Debug hook: `BV_TEST_CANVAS=<n>` puts the first n visible photos on the
+/// canvas and opens its window (U61 visual check).
+private struct CanvasAutoOpen: View {
+    let store: CanvasStore
+    let center: CenterViewModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Color.clear.task {
+            #if DEBUG
+            guard let count = ProcessInfo.processInfo.environment["BV_TEST_CANVAS"].flatMap(Int.init)
+            else { return }
+            // The library opens asynchronously (TestHooks' own task).
+            for _ in 0..<100 where center.visiblePhotos.isEmpty {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            try? await Task.sleep(for: .milliseconds(500))
+            for photo in center.visiblePhotos.prefix(count) {
+                await store.addPhoto(id: photo.id)
+            }
+            let items = store.currentCanvasId.map { store.items(for: $0) } ?? []
+            print("BVCANVAS canvases=\(store.canvases.count) items=\(items.count)")
+            openWindow(id: CanvasWindow.id)
             #endif
         }
     }
