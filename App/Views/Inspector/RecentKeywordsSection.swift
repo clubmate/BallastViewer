@@ -11,7 +11,7 @@ struct RecentKeywordsSection: View {
     @Environment(CenterViewModel.self) private var center
     @Environment(RecentKeywordsModel.self) private var model
 
-    /// Full inspector height — the block never takes more than 40 % of it.
+    /// Full inspector height — the default cap and the drag range need it.
     let panelHeight: CGFloat
 
     private static let rowHeight: CGFloat = 40
@@ -23,7 +23,19 @@ struct RecentKeywordsSection: View {
         // Already on every selected photo: nothing left to assign.
         let assigned = Set(summary.chips.filter { !$0.isPending }.map(\.id))
         VStack(spacing: 0) {
-            Divider()
+            if chips.isEmpty {
+                Divider()
+            } else {
+                // Like the keyword browser: drag the top edge to resize.
+                SectionResizeHandle(
+                    height: Binding(
+                        get: { model.sectionHeight },
+                        set: { model.sectionHeight = $0 }
+                    ),
+                    current: listHeight(rows: chips.count),
+                    range: heightRange
+                )
+            }
             HStack(spacing: 4) {
                 Text("RECENT KEYWORDS")
                     .font(.caption.weight(.semibold))
@@ -55,10 +67,21 @@ struct RecentKeywordsSection: View {
         }
     }
 
-    /// As tall as its rows, capped so the fields above stay usable.
+    /// One row at least; at most what leaves the fields above usable.
+    private var heightRange: ClosedRange<CGFloat> {
+        let lower = Self.rowHeight + 8
+        return lower...max(lower, panelHeight * 0.6)
+    }
+
+    /// The height the user dragged it to; until then as tall as its rows,
+    /// capped at 40 % of the panel.
     private func listHeight(rows: Int) -> CGFloat {
+        let stored = CGFloat(model.sectionHeight)
+        if stored > 0 {
+            return min(heightRange.upperBound, max(heightRange.lowerBound, stored))
+        }
         let content = CGFloat(rows) * (Self.rowHeight + Self.rowSpacing) + 2
-        return min(content, max(Self.rowHeight + 8, panelHeight * 0.4))
+        return min(content, max(heightRange.lowerBound, panelHeight * 0.4))
     }
 
     private func row(_ chip: KeywordChip, isAssigned: Bool, hasSelection: Bool) -> some View {

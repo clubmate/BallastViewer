@@ -21,12 +21,23 @@ final class RecentKeywordsModel {
         }
     }
 
+    /// Height of the list in points, set by dragging the block's top edge;
+    /// 0 = unset → as tall as its rows (capped). Persisted app-wide.
+    var sectionHeight: Double {
+        didSet {
+            guard oldValue != sectionHeight else { return }
+            UserDefaults.standard.set(sectionHeight, forKey: Self.heightKey)
+        }
+    }
+
+    private static let heightKey = "recentKeywordsHeight"
     private static let visibleKey = "recentKeywordsVisible"
     private static func storageKey(_ uuid: String) -> String { "recentKeywords.\(uuid)" }
 
     init(controller: LibraryController) {
         self.controller = controller
         isSectionVisible = UserDefaults.standard.object(forKey: Self.visibleKey) as? Bool ?? true
+        sectionHeight = UserDefaults.standard.double(forKey: Self.heightKey)
         controller.keywordAssigned = { [weak self] id in self?.record(id) }
         controller.addCatalogObserver { [weak self] event in
             if case .catalogReplaced = event { self?.catalogReplaced() }

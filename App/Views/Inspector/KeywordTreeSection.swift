@@ -238,8 +238,9 @@ private struct KeywordTreeRow: View {
 }
 
 /// Horizontal twin of PaneDivider: a 1 pt line with a taller invisible grab
-/// strip; dragging up grows the section (its bottom edge is pinned).
-private struct SectionResizeHandle: View {
+/// strip; dragging up grows the section (its bottom edge is pinned). Shared
+/// with the RECENT KEYWORDS block (U63).
+struct SectionResizeHandle: View {
     @Binding var height: Double
     /// The rendered height at drag start (the stored value can be 0 =
     /// "default 30%", so the drag must base itself on what is on screen).
