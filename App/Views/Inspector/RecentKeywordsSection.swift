@@ -1,0 +1,101 @@
+import BallastCore
+import SwiftUI
+
+/// RECENT KEYWORDS block in the inspector, above the keyword browser (U63):
+/// the ten keywords assigned last, alphabetical, each with a ✓ that assigns
+/// it to the whole selection — mass-tagging without retyping. Drawn like the
+/// AI suggestions (dashed outline, green ✓) but without ✗: there is nothing
+/// to reject here.
+struct RecentKeywordsSection: View {
+    @Environment(LibraryController.self) private var controller
+    @Environment(CenterViewModel.self) private var center
+    @Environment(RecentKeywordsModel.self) private var model
+
+    /// Full inspector height — the block never takes more than 40 % of it.
+    let panelHeight: CGFloat
+
+    private static let rowHeight: CGFloat = 40
+    private static let rowSpacing: CGFloat = 6
+
+    var body: some View {
+        let chips = model.chips()
+        let summary = center.selectionSummary
+        // Already on every selected photo: nothing left to assign.
+        let assigned = Set(summary.chips.filter { !$0.isPending }.map(\.id))
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 4) {
+                Text("RECENT KEYWORDS")
+                    .font(.caption.weight(.semibold))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            if chips.isEmpty {
+                Text("Keywords you assign appear here")
+                    .font(.caption)
+                    .italic()
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+            } else {
+                ScrollView {
+                    VStack(spacing: Self.rowSpacing) {
+                        ForEach(chips) { chip in
+                            row(chip, isAssigned: assigned.contains(chip.id), hasSelection: summary.count > 0)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 8)
+                }
+                .frame(height: listHeight(rows: chips.count))
+            }
+        }
+    }
+
+    /// As tall as its rows, capped so the fields above stay usable.
+    private func listHeight(rows: Int) -> CGFloat {
+        let content = CGFloat(rows) * (Self.rowHeight + Self.rowSpacing) + 2
+        return min(content, max(Self.rowHeight + 8, panelHeight * 0.4))
+    }
+
+    private func row(_ chip: KeywordChip, isAssigned: Bool, hasSelection: Bool) -> some View {
+        // Ungrouped keywords render grey (spec §8.5).
+        let color = chip.colorHex.flatMap(Color.init(hex:)) ?? Color.gray
+        return HStack {
+            Text(chip.path)
+                .font(.title3)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .opacity(isAssigned ? 0.45 : 0.85)
+            Spacer()
+            Button {
+                guard !controller.isBusy else {
+                    controller.errorMessage = LibraryController.busyMessage
+                    return
+                }
+                controller.assignKeyword(id: chip.id, toPhotoIds: Array(center.selection.selectedIds))
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.body.bold())
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(isAssigned || !hasSelection ? Color.secondary.opacity(0.5) : Color.green)
+            .disabled(isAssigned || !hasSelection)
+            .help(isAssigned ? "Already assigned" : "Assign to the selection")
+        }
+        .padding(.horizontal, 10)
+        .frame(height: Self.rowHeight)
+        .frame(maxWidth: .infinity)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(color, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .opacity(isAssigned ? 0.5 : 1)
+        )
+    }
+}

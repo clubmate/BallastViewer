@@ -10,6 +10,7 @@ struct InspectorView: View {
     @Environment(CenterViewModel.self) private var center
     @Environment(CanvasStore.self) private var canvasStore
     @Environment(KeywordPanelModel.self) private var keywordPanel
+    @Environment(RecentKeywordsModel.self) private var recentKeywords
     @Environment(\.openWindow) private var openWindow
     /// Brief confirmation on the Add to Canvas button.
     @State private var addedToCanvas = false
@@ -35,6 +36,9 @@ struct InspectorView: View {
                         chipList(summary)
                     }
                     .padding(10)
+                }
+                if recentKeywords.isSectionVisible {
+                    RecentKeywordsSection(panelHeight: proxy.size.height)
                 }
                 if keywordPanel.isSectionVisible {
                     KeywordTreeSection(panelHeight: proxy.size.height)

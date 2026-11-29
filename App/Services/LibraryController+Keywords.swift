@@ -61,6 +61,12 @@ extension LibraryController {
                 changed.append(photoId)
             }
         }
+        // U63: what the user assigns by hand counts as "recent" — even when
+        // every photo already carried it; an undo putting a removed keyword
+        // back does not.
+        if undoManager?.isUndoing != true, undoManager?.isRedoing != true {
+            keywordAssigned?(keywordId)
+        }
         guard !changed.isEmpty else { return }
         let photoIds = changed
         invalidateFacts(forPhotoIds: photoIds)

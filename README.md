@@ -40,6 +40,7 @@ BallastViewer is a keyboard-first tool for the unglamorous part of photography: 
 
 - **Hierarchical keyword tree** (`PEOPLE > ANNA`) with color-coded keyword groups.
 - **Keyword chips** on the selection: type a bare name and it resolves to the full path in your vocabulary; renaming a node updates every photo instantly. Same-named keywords under different parents are distinct — the dropdown's "Create" row makes a new one even when a namesake exists elsewhere.
+- **Recent keywords:** the ten keywords you assigned last sit in the inspector, in alphabetical order, each with a ✓ that puts it on the whole selection — tag hundreds of photos without typing the same words again. View ▸ Hide Recent Keywords takes the block away.
 - **Keyword browser** in the inspector: the whole hierarchy with per-keyword photo counts; click any keyword to filter the library by it (descendants included). View ▸ Hide Keyword Browser takes it out of the panel when you do not need it.
 - **Reorganize imported hierarchies:** move a nested keyword to the top level of any group, or move any keyword under another keyword (pick the new parent from a searchable list) — subtree included, and a same-named keyword at the destination absorbs it (photo assignments merge).
 - **Merge on rename:** renaming a keyword to a name that already exists next to it offers to merge the two — photo assignments combine, sub-keywords fold in.

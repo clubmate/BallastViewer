@@ -9,6 +9,7 @@ struct ViewCommands: Commands {
     let dispatcher: ActionDispatcher
     let keyMap: KeyMapStore
     let keywordPanel: KeywordPanelModel
+    let recentKeywords: RecentKeywordsModel
 
     var body: some Commands {
         CommandGroup(after: .sidebar) {
@@ -17,6 +18,13 @@ struct ViewCommands: Commands {
             toggle(shown: center.showRightPanel, name: "Right Panel", action: .toggleRightPanel)
             toggle(shown: center.showBottomPanel, name: "Bottom Panel", action: .toggleBottomPanel)
             Divider()
+            // U63: the ten keywords assigned last, above the keyword browser.
+            Button(recentKeywords.isSectionVisible ? "Hide Recent Keywords" : "Show Recent Keywords") {
+                recentKeywords.isSectionVisible.toggle()
+                if recentKeywords.isSectionVisible, !center.showRightPanel {
+                    center.showRightPanel = true
+                }
+            }
             // U62: the keyword tree at the bottom of the right panel. No
             // shortcut — not an AppAction, so nothing to remap.
             Button(keywordPanel.isSectionVisible ? "Hide Keyword Browser" : "Show Keyword Browser") {

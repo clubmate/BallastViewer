@@ -115,6 +115,9 @@ final class LibraryController {
     /// — wired by BallastViewerApp so key/MIDI keyword bindings (stored as
     /// path strings) follow the rename instead of going stale.
     var keywordPathRenamed: (@MainActor (String, String) -> Void)?
+    /// U63: a keyword was assigned by hand (typed, shortcut, recent-keywords
+    /// click) — not by undo/redo, imports or the AI. Feeds RECENT KEYWORDS.
+    var keywordAssigned: (@MainActor (Int64) -> Void)?
 
     /// The keyword vocabulary (tree + groups) as its own observable, refreshed
     /// ONLY by vocabulary mutations and snapshot installs. Views that render

@@ -21,6 +21,7 @@ struct BallastViewerApp: App {
     @State private var autoTagRunner = AutoTagRunner()
     @State private var backup = BackupService()
     @State private var canvasStore: CanvasStore
+    @State private var recentKeywords: RecentKeywordsModel
 
     init() {
         // U42: BEFORE anything reads UserDefaults — the sandboxed builds kept
@@ -44,6 +45,7 @@ struct BallastViewerApp: App {
         _shortcutMonitor = State(initialValue: ShortcutMonitor(keyMap: keyMap, dispatcher: dispatcher))
         _keywordPanel = State(initialValue: KeywordPanelModel(controller: controller))
         _canvasStore = State(initialValue: CanvasStore(controller: controller))
+        _recentKeywords = State(initialValue: RecentKeywordsModel(controller: controller))
         _midiService = State(initialValue: MidiService(
             midiMap: midiMap, appearance: appearance, dispatcher: dispatcher, center: center
         ))
@@ -76,6 +78,7 @@ struct BallastViewerApp: App {
                 .environment(backup)
                 .environment(settingsRouter)
                 .environment(canvasStore)
+                .environment(recentKeywords)
                 .background(PhotoPickerAutoOpen())
                 .background(CanvasAutoOpen(store: canvasStore, center: center))
                 .task {
@@ -97,7 +100,8 @@ struct BallastViewerApp: App {
             LibraryCommands(controller: controller, settingsRouter: settingsRouter, backup: backup)
             PhotoCommands(center: center, dispatcher: dispatcher, keyMap: keyMap)
             ViewCommands(
-                center: center, dispatcher: dispatcher, keyMap: keyMap, keywordPanel: keywordPanel
+                center: center, dispatcher: dispatcher, keyMap: keyMap, keywordPanel: keywordPanel,
+                recentKeywords: recentKeywords
             )
             // U50: the AI menu — present only while Settings ▸ AI is switched on.
             AICommands(
