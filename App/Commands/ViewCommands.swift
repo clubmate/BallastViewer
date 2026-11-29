@@ -26,6 +26,8 @@ struct ViewCommands: Commands {
                     center.showRightPanel = true
                 }
             }
+            // Keeps the system's Enter Full Screen in a group of its own.
+            Divider()
         }
     }
 
