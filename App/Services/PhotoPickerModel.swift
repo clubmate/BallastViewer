@@ -287,13 +287,16 @@ final class PhotoPickerModel {
             guard let self else { return }
             let outcome: Result<Void, any Error> = await Task.detached {
                 Result {
-                    try FileManager.default.createDirectory(
-                        at: target, withIntermediateDirectories: true
-                    )
-                    guard !FileManager.default.fileExists(atPath: destination.path) else {
-                        throw PickError.alreadyExists
+                    // A folder copied off a CD is read-only: see ReadOnlyOverride.
+                    try ReadOnlyOverride.retrying(lifting: [folder.url, target]) {
+                        try FileManager.default.createDirectory(
+                            at: target, withIntermediateDirectories: true
+                        )
+                        guard !FileManager.default.fileExists(atPath: destination.path) else {
+                            throw PickError.alreadyExists
+                        }
+                        try FileManager.default.moveItem(at: url, to: destination)
                     }
-                    try FileManager.default.moveItem(at: url, to: destination)
                 }
             }.value
             guard case .failure(let error) = outcome else { return }
@@ -327,7 +330,13 @@ final class PhotoPickerModel {
         orientationWrites.enqueue { [weak self] in
             guard let self else { return }
             let outcome: Result<Void, any Error> = await Task.detached {
-                Result { try FileManager.default.moveItem(at: last.to, to: last.from) }
+                Result {
+                    try ReadOnlyOverride.retrying(lifting: [
+                        last.from.deletingLastPathComponent(), last.to.deletingLastPathComponent(),
+                    ]) {
+                        try FileManager.default.moveItem(at: last.to, to: last.from)
+                    }
+                }
             }.value
             if case .failure(let error) = outcome {
                 self.errorMessage = "Could not move \(last.from.lastPathComponent) back: \(error.localizedDescription)"

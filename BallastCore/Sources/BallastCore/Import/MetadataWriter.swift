@@ -222,25 +222,13 @@ public enum MetadataWriter {
         try replace(url, with: finalURL)
     }
 
-    /// Atomic replace that also gets past a merely read-only original
-    /// (`r--r--r--`, typical for files copied off a memory card, a CD or a
-    /// scanner): `replaceItemAt` refuses those with "Permission denied" even
-    /// in a writable folder. The owner-write bit is set for the replace and
-    /// the original mode restored afterwards. A Finder-locked file (immutable
-    /// flag) is a deliberate lock and stays refused.
+    /// Atomic replace that also gets past a merely read-only original or
+    /// folder (copied off a CD, a memory card, a scanner) — see
+    /// `ReadOnlyOverride`; the modes are restored afterwards. Finder-locked
+    /// files stay refused.
     private static func replace(_ url: URL, with newURL: URL) throws {
-        let fm = FileManager.default
-        do {
-            _ = try fm.replaceItemAt(url, withItemAt: newURL)
-        } catch {
-            guard let attributes = try? fm.attributesOfItem(atPath: url.path),
-                  let mode = (attributes[.posixPermissions] as? NSNumber)?.intValue,
-                  mode & 0o200 == 0,
-                  attributes[.immutable] as? Bool != true,
-                  (try? fm.setAttributes([.posixPermissions: mode | 0o200], ofItemAtPath: url.path)) != nil
-            else { throw error }
-            defer { try? fm.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
-            _ = try fm.replaceItemAt(url, withItemAt: newURL)
+        try ReadOnlyOverride.retrying(lifting: [url.deletingLastPathComponent(), url]) {
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: newURL)
         }
     }
 

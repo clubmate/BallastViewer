@@ -250,6 +250,38 @@ struct PixelInvariantTests {
         #expect(mode.intValue & 0o777 == 0o444)
     }
 
+    /// The CD case: read-only file inside a read-only folder. The write goes
+    /// through, image data untouched, both modes back in place afterwards.
+    @Test(arguments: [UTType.jpeg, UTType.png])
+    func readOnlyFolderWriteKeepsImageDataAndModes(type: UTType) throws {
+        let fixture = try writeFixture(type: type)
+        let fm = FileManager.default
+        let folder = fm.temporaryDirectory.appendingPathComponent("cd-\(UUID().uuidString)")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(fixture.lastPathComponent)
+        try fm.moveItem(at: fixture, to: url)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+            try? fm.removeItem(at: folder)
+        }
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: url.path)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+
+        try assertPixelsUntouched(url) { try MetadataWriter.writeOrientation(6, to: url) }
+        #expect(MetadataReader.read(from: url).orientation == 6)
+        try assertPixelsUntouched(url) {
+            try MetadataWriter.write(rating: 3, keywordPaths: [], orientation: nil, to: url)
+        }
+        #expect(MetadataReader.read(from: url).rating == 3)
+        func mode(_ u: URL) throws -> Int {
+            try #require(fm.attributesOfItem(atPath: u.path)[.posixPermissions] as? NSNumber).intValue & 0o777
+        }
+        #expect(try mode(url) == 0o444)
+        #expect(try mode(folder) == 0o555)
+        // No temp leftovers next to the photo.
+        #expect(try fm.contentsOfDirectory(atPath: folder.path) == [url.lastPathComponent])
+    }
+
     /// A Finder-locked original is a deliberate lock: the write is refused
     /// and the file stays byte-identical.
     @Test func lockedFileIsRefusedAndUnchanged() throws {
