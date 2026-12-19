@@ -228,6 +228,44 @@ struct PixelInvariantTests {
         try assertPixelsUntouched(url) { try MetadataWriter.writeOrientation(1, to: url) }
     }
 
+    /// A read-only original (copied off a card/CD) is still written — image
+    /// data untouched, the read-only mode back in place afterwards.
+    @Test(arguments: [UTType.jpeg, UTType.png])
+    func readOnlyFileWriteKeepsImageDataAndMode(type: UTType) throws {
+        let url = try writeFixture(type: type)
+        let fm = FileManager.default
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+            try? fm.removeItem(at: url)
+        }
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: url.path)
+
+        try assertPixelsUntouched(url) { try MetadataWriter.writeOrientation(6, to: url) }
+        #expect(MetadataReader.read(from: url).orientation == 6)
+        try assertPixelsUntouched(url) {
+            try MetadataWriter.write(rating: 3, keywordPaths: [], orientation: nil, to: url)
+        }
+        #expect(MetadataReader.read(from: url).rating == 3)
+        let mode = try #require(fm.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)
+        #expect(mode.intValue & 0o777 == 0o444)
+    }
+
+    /// A Finder-locked original is a deliberate lock: the write is refused
+    /// and the file stays byte-identical.
+    @Test func lockedFileIsRefusedAndUnchanged() throws {
+        let url = try writeFixture(type: .jpeg)
+        let fm = FileManager.default
+        defer {
+            try? fm.setAttributes([.immutable: false], ofItemAtPath: url.path)
+            try? fm.removeItem(at: url)
+        }
+        let before = try Data(contentsOf: url)
+        try fm.setAttributes([.immutable: true], ofItemAtPath: url.path)
+
+        #expect(throws: (any Error).self) { try MetadataWriter.writeOrientation(6, to: url) }
+        #expect(try Data(contentsOf: url) == before)
+    }
+
     /// Sanity check of the gate itself: a real re-encode MUST be detected,
     /// otherwise the assertions above prove nothing.
     @Test func detectorCatchesARecompression() throws {

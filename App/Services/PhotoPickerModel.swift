@@ -262,7 +262,7 @@ final class PhotoPickerModel {
                 Result { try MetadataWriter.writeOrientation(latest, to: url) }
             }.value
             if case .failure(let error) = outcome {
-                self.errorMessage = "Could not save rotation for \(url.lastPathComponent): \(error)"
+                self.errorMessage = "Could not save rotation for \(url.lastPathComponent): \(error.localizedDescription)"
             }
         }
     }

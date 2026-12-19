@@ -8,6 +8,15 @@ public enum MetadataWriteError: Error {
     case writeFailed(String)
 }
 
+extension MetadataWriteError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .unreadableSource(let path): "The file could not be read as an image (\(path))."
+        case .writeFailed(let reason): reason
+        }
+    }
+}
+
 /// Lossless metadata write-back (spec §6.2): the image data is copied
 /// byte-for-byte via `CGImageDestinationCopyImageSource` — never recompressed —
 /// and only the rating/keyword tags are patched in merge mode, preserving all
@@ -210,7 +219,29 @@ public enum MetadataWriter {
             finalURL = secondURL
         }
 
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: finalURL)
+        try replace(url, with: finalURL)
+    }
+
+    /// Atomic replace that also gets past a merely read-only original
+    /// (`r--r--r--`, typical for files copied off a memory card, a CD or a
+    /// scanner): `replaceItemAt` refuses those with "Permission denied" even
+    /// in a writable folder. The owner-write bit is set for the replace and
+    /// the original mode restored afterwards. A Finder-locked file (immutable
+    /// flag) is a deliberate lock and stays refused.
+    private static func replace(_ url: URL, with newURL: URL) throws {
+        let fm = FileManager.default
+        do {
+            _ = try fm.replaceItemAt(url, withItemAt: newURL)
+        } catch {
+            guard let attributes = try? fm.attributesOfItem(atPath: url.path),
+                  let mode = (attributes[.posixPermissions] as? NSNumber)?.intValue,
+                  mode & 0o200 == 0,
+                  attributes[.immutable] as? Bool != true,
+                  (try? fm.setAttributes([.posixPermissions: mode | 0o200], ofItemAtPath: url.path)) != nil
+            else { throw error }
+            defer { try? fm.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
+            _ = try fm.replaceItemAt(url, withItemAt: newURL)
+        }
     }
 
     private static func copy(
