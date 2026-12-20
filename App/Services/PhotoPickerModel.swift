@@ -163,6 +163,21 @@ final class PhotoPickerModel {
         showCurrent()
     }
 
+    /// ↑ / ↓: the folder above / below the selected one (clamped at the ends).
+    func stepFolder(_ delta: Int) {
+        guard !folders.isEmpty else { return }
+        let current = folders.firstIndex { $0.id == selectedFolderID }
+        let next = min(max((current ?? (delta > 0 ? -1 : folders.count)) + delta, 0), folders.count - 1)
+        guard next != current else { return }
+        selectedFolderID = folders[next].id
+    }
+
+    /// Waits until every queued rotation write and move has reached the disk
+    /// (quit must not cut off a pick whose move is still queued).
+    func drainFileOperations() async {
+        await orientationWrites.run {}
+    }
+
     private func showCurrent() {
         decodeGeneration += 1
         let generation = decodeGeneration
@@ -382,6 +397,8 @@ final class PhotoPickerModel {
         switch event.keyCode {
         case 123: step(-1)          // ←
         case 124: step(1)           // →
+        case 126: stepFolder(-1)    // ↑
+        case 125: stepFolder(1)     // ↓
         case 49: rotate()           // Space
         case 36, 76: pick()         // Return / Enter
         case 51: undoPick()         // Backspace

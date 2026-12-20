@@ -5,7 +5,7 @@ import SwiftUI
 /// The Picker utility window: folder list left (photos waiting, picks
 /// in `_auswahl` highlighted; collapsed via a grab-handle at its edge),
 /// current photo right. The root is chosen once per window session (reopen
-/// the picker to change it). Keys: ← → step, Space rotate, Return move to
+/// the picker to change it). Keys: ← → step, ↑ ↓ previous/next folder, Space rotate, Return move to
 /// `_auswahl`, Backspace undo the last pick. Full screen is the native one
 /// (green button / ⌃⌘F); the title bar hides there like in any other app.
 struct PhotoPickerWindow: View {
@@ -16,12 +16,15 @@ struct PhotoPickerWindow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if showFolders {
-                folderList
-                    .frame(width: panelWidth)
-                    .background(Color(nsColor: .windowBackgroundColor))
-                    .transition(.move(edge: .leading))
-            }
+            // The list stays in the hierarchy while collapsed (zero width,
+            // clipped): removing it threw the scroll position away, and a
+            // long folder list reopened at the top.
+            folderList
+                .frame(width: panelWidth)
+                .background(Color(nsColor: .windowBackgroundColor))
+                .frame(width: showFolders ? panelWidth : 0, alignment: .trailing)
+                .clipped()
+                .allowsHitTesting(showFolders)
             photoPane
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -52,6 +55,21 @@ struct PhotoPickerWindow: View {
             if model.rootURL == nil,
                let path = ProcessInfo.processInfo.environment["BV_TEST_PICKER_ROOT"] {
                 model.setRoot(URL(fileURLWithPath: path, isDirectory: true))
+                // `BV_TEST_PICKER_PICK=<n>`: pick the first n photos of the
+                // first folder, then print what a fresh scan of the disk says.
+                if let n = ProcessInfo.processInfo.environment["BV_TEST_PICKER_PICK"].flatMap(Int.init) {
+                    for _ in 0..<100 where model.currentPhoto == nil {
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                    for _ in 0..<n { model.rotate(); model.pick() }
+                    await model.drainFileOperations()
+                    let root = URL(fileURLWithPath: path, isDirectory: true)
+                    for folder in PhotoPickerScanner.folders(in: root) {
+                        FileHandle.standardError.write(Data(
+                            "BV_TEST picker \(folder.name): \(folder.photoCount) waiting, \(folder.pickedCount) picked; model error: \(model.errorMessage ?? "none")\n".utf8
+                        ))
+                    }
+                }
             }
             #endif
         }
@@ -92,6 +110,7 @@ struct PhotoPickerWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            ScrollViewReader { proxy in
             List(model.folders, selection: $model.selectedFolderID) { folder in
                 HStack {
                     Text(folder.name)
@@ -113,6 +132,12 @@ struct PhotoPickerWindow: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            // ↑ / ↓ (also while the panel is collapsed) keep the selected
+            // folder in view.
+            .onChange(of: model.selectedFolderID) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+            }
         }
     }
 
