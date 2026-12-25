@@ -94,20 +94,23 @@ final class PhotoPickerModel {
 
     /// Directory scans are disk I/O (a slow or sleeping volume) — off the
     /// MainActor, installed on return unless the root changed meanwhile.
+    /// A refused folder leaves the current root (and its undo stack) alone.
     func setRoot(_ url: URL) {
+        guard !isFolderInOpenLibrary(url) else {
+            blockedMessage = Self.libraryFolderNotice
+            return
+        }
         picks.removeAll()
         folders = []
         selectedFolderID = nil
         scanGeneration += 1
-        guard !isFolderInOpenLibrary(url) else {
-            rootURL = nil
-            blockedMessage = Self.libraryFolderNotice
-            return
-        }
         blockedMessage = nil
         rootURL = url
         let generation = scanGeneration
         Task {
+            // Moves still queued from the previous root land first: choosing
+            // the same (or an overlapping) root must not count them twice.
+            await self.drainFileOperations()
             let found = await Task.detached(priority: .userInitiated) {
                 PhotoPickerScanner.folders(in: url)
             }.value
@@ -157,6 +160,8 @@ final class PhotoPickerModel {
 
     func step(_ delta: Int) {
         guard !photos.isEmpty else { return }
+        // Photos are showing, so a notice can only be about a refused root.
+        blockedMessage = nil
         let next = min(max(index + delta, 0), photos.count - 1)
         guard next != index else { return }
         index = next
@@ -367,7 +372,9 @@ final class PhotoPickerModel {
                 self.photos.insert(last.from, at: insertAt)
                 self.index = insertAt
                 self.showCurrent()
-            } else {
+            } else if self.folders.contains(where: { $0.id == folderURL.path }) {
+                // (Not listed any more = the root changed while the move was
+                // queued: the file is back, there is nothing to show.)
                 // The folder scan is asynchronous — the model lands on the
                 // file once the scan returns.
                 self.revealAfterLoad = last.from

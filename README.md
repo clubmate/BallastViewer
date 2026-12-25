@@ -71,7 +71,7 @@ BallastViewer is a keyboard-first tool for the unglamorous part of photography: 
 
 ### Picker
 
-- A standalone first-pass picker (⇧⌘P): browse a folder tree (↑/↓ switch folders), step through photos, rotate losslessly, and move keepers into an `_auswahl` subfolder — before anything enters a library.
+- A standalone first-pass picker (⇧⌘P): browse a folder tree (↑/↓ switch folders, the folder icon below the list picks another tree), step through photos, rotate losslessly, and move keepers into an `_auswahl` subfolder — before anything enters a library.
 
 ### Libraries
 

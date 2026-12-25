@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The Picker utility window: folder list left (photos waiting, picks
 /// in `_auswahl` highlighted; collapsed via a grab-handle at its edge),
-/// current photo right. The root is chosen once per window session (reopen
-/// the picker to change it). Keys: ← → step, ↑ ↓ previous/next folder, Space rotate, Return move to
+/// current photo right. The small folder icon below the list changes the
+/// root. Keys: ← → step, ↑ ↓ previous/next folder, Space rotate, Return move to
 /// `_auswahl`, Backspace undo the last pick. Full screen is the native one
 /// (green button / ⌃⌘F); the title bar hides there like in any other app.
 struct PhotoPickerWindow: View {
@@ -62,6 +62,18 @@ struct PhotoPickerWindow: View {
                         try? await Task.sleep(for: .milliseconds(50))
                     }
                     for _ in 0..<n { model.rotate(); model.pick() }
+                    // `BV_TEST_PICKER_CHANGE=<dir>`: change the root while the
+                    // moves are still queued, print the new list, then press
+                    // undo (must not reach back into the old root).
+                    if let other = ProcessInfo.processInfo.environment["BV_TEST_PICKER_CHANGE"] {
+                        model.setRoot(URL(fileURLWithPath: other, isDirectory: true))
+                        try? await Task.sleep(for: .seconds(2))
+                        let list = model.folders.map { "\($0.name)=\($0.photoCount)/\($0.pickedCount)" }
+                        FileHandle.standardError.write(Data(
+                            "BV_TEST picker changed to \(model.rootURL?.lastPathComponent ?? "none"): \(list), \(model.photos.count) photos shown, undo \(model.canUndo)\n".utf8
+                        ))
+                        model.undoPick()
+                    }
                     await model.drainFileOperations()
                     let root = URL(fileURLWithPath: path, isDirectory: true)
                     for folder in PhotoPickerScanner.folders(in: root) {
@@ -137,8 +149,35 @@ struct PhotoPickerWindow: View {
             .onChange(of: model.selectedFolderID) { _, id in
                 if let id { proxy.scrollTo(id) }
             }
+            // An inset, not an overlay: the last folder can scroll clear of it.
+            .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
+                changeRootButton
+            }
             }
         }
+    }
+
+    /// Swaps the root for another one — also the way out of a root without
+    /// any photo folders.
+    private var changeRootButton: some View {
+        Button { model.chooseRoot() } label: {
+            Image(systemName: "folder")
+                .font(.system(size: 14))
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .background(Color(nsColor: .windowBackgroundColor), in: Circle())
+                        .offset(x: 4, y: 3)
+                }
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 26)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Change Folder…")
+        .accessibilityLabel("Change Folder")
+        .padding(8)
     }
 
     @ViewBuilder
