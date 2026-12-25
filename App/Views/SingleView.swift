@@ -18,9 +18,6 @@ struct SingleView: View {
     /// switch back to grid mode (mirror of the grid's double-click into
     /// single mode).
     var onDoubleClick: () -> Void = {}
-    /// Click on the left (-1) or right (+1) half; returns whether
-    /// there was a photo to step to.
-    var onStep: (Int) -> Bool = { _ in false }
 
     /// Results carry the path AND orientation they were loaded for: when
     /// stepping quickly, the body renders for the NEW photo while the state
@@ -78,11 +75,11 @@ struct SingleView: View {
             // path): the previous photo bridges the gap while the new decode
             // runs — with ITS orientation, so nothing flashes mis-rotated.
             // One branch for both: swapping the view when the decode lands
-            // would lose the mouse-up of a click in progress (U66).
+            // would end a magnification in progress (U65).
             SingleImageSurface(
                 image: image,
                 orientation: path == photo.path ? photo.orientation : orientation,
-                onDoubleClick: onDoubleClick, onStep: onStep
+                onDoubleClick: onDoubleClick
             )
         case .failed(let path) where path == photo.path:
             Image(systemName: "exclamationmark.triangle.fill")
@@ -96,14 +93,11 @@ struct SingleView: View {
 
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
 /// same display convention as the grid cells. Holding the left button
-/// magnifies the photo around the pointer (U65); a click on its left or right
-/// half steps (U66). Shared with the Picker.
+/// magnifies the photo around the pointer (U65). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
     let orientation: Int
-    /// nil (Picker): a quick second click is just another click.
-    var onDoubleClick: (() -> Void)?
-    var onStep: (Int) -> Bool = { _ in false }
+    var onDoubleClick: () -> Void = {}
     @Environment(AppearanceStore.self) private var appearance
 
     func makeNSView(context: Context) -> SingleImageNSView {
@@ -113,14 +107,12 @@ struct SingleImageSurface: NSViewRepresentable {
     func updateNSView(_ view: SingleImageNSView, context: Context) {
         view.display(image: image, orientation: orientation)
         view.onDoubleClick = onDoubleClick
-        view.onStep = onStep
         view.zoomScale = appearance.holdZoomScale
     }
 }
 
 final class SingleImageNSView: NSView {
     var onDoubleClick: (() -> Void)?
-    var onStep: ((Int) -> Bool)?
     /// Hold-to-magnify factor (Settings ▸ Appearance).
     var zoomScale: CGFloat = HoldZoom.defaultScale
     private let imageLayer = CALayer()
@@ -134,23 +126,8 @@ final class SingleImageNSView: NSView {
     /// mouse-down to mouse-up.
     private var pendingZoom: Task<Void, Never>?
     private var pressStart = CGPoint.zero
-    private var pressTime: TimeInterval = 0
-    /// A click waiting out a possible second one, so a double-click does not
-    /// flash the neighbouring photo.
-    private var pendingStep: (delta: Int, timer: Task<Void, Never>)?
-    /// Measured from the press. Covers a brisk double-click; the system's own
-    /// limit (0.5 s by default) would make every step feel slow.
-    private static let stepDelay: TimeInterval = 0.22
-    /// Clicks this soon after a step are clicking through photos: no wait.
-    private static let steppingPause: TimeInterval = 1
-    private var lastStepTime: TimeInterval = 0
-    /// What the last click stepped by (0 = nothing): a double-click slower
-    /// than `stepDelay` takes back the step its first click made.
-    private var lastStep = 0
-    /// Short, so magnifying feels immediate; an unhurried click may outlast it…
+    /// Short, so magnifying feels immediate.
     private static let holdDelay: Duration = .milliseconds(120)
-    /// …and still steps when released this soon without having been dragged.
-    private static let longestClick: TimeInterval = 0.22
     /// Movement that starts the magnification before the delay is over; less
     /// is the jitter of a click.
     private static let dragThreshold: CGFloat = 4
@@ -178,20 +155,12 @@ final class SingleImageNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let pointer = convert(event.locationInWindow, from: nil)
-        if event.clickCount >= 2, let onDoubleClick {
+        if event.clickCount >= 2 {
             endZoom()
-            cancelPendingStep()
-            // Back to the photo that was double-clicked.
-            if lastStep != 0 { _ = onStep?(-lastStep) }
-            lastStep = 0
-            onDoubleClick()
+            onDoubleClick?()
         } else {
-            // A separate click elsewhere: the waiting one was no double-click.
-            performPendingStep()
-            lastStep = 0
             super.mouseDown(with: event)
             pressStart = pointer
-            pressTime = event.timestamp
             lastDrag = pointer
             pendingZoom?.cancel()
             pendingZoom = Task { [weak self] in
@@ -217,54 +186,13 @@ final class SingleImageNSView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
-        let isStill = hypot(lastDrag.x - pressStart.x, lastDrag.y - pressStart.y)
-            <= Self.dragThreshold
-        let wasClick = pendingZoom != nil && (zoomSpot == nil
-            || (isStill && event.timestamp - pressTime <= Self.longestClick))
         endZoom()
-        guard wasClick else { return }
-        // The photo is centred, so the view's middle is the photo's.
-        let step = pressStart.x < bounds.midX ? -1 : 1
-        guard onDoubleClick != nil else {  // Picker: nothing to wait for
-            _ = onStep?(step)
-            return
-        }
-        guard pressTime - lastStepTime > Self.steppingPause else {
-            self.step(step)
-            return
-        }
-        let delay = min(NSEvent.doubleClickInterval, Self.stepDelay)
-            - (ProcessInfo.processInfo.systemUptime - pressTime)
-        pendingStep = (step, Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(delay, 0)))
-            guard !Task.isCancelled else { return }
-            self?.performPendingStep()
-        })
-    }
-
-    private func performPendingStep() {
-        guard let step = pendingStep?.delta else { return }
-        cancelPendingStep()
-        self.step(step)
-    }
-
-    private func step(_ delta: Int) {
-        lastStepTime = ProcessInfo.processInfo.systemUptime
-        if onStep?(delta) == true { lastStep = delta }
-    }
-
-    private func cancelPendingStep() {
-        pendingStep?.timer.cancel()
-        pendingStep = nil
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         // Taken off screen mid-press: the mouse-up never arrives.
-        if window == nil {
-            endZoom()
-            cancelPendingStep()
-        }
+        if window == nil { endZoom() }
     }
 
     private var fittedPhoto: CGRect {

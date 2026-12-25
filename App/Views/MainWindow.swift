@@ -294,8 +294,7 @@ struct MainWindow: View {
                         photo: center.anchorPhoto,
                         neighbors: center.anchorNeighbors,
                         pipeline: pipeline,
-                        onDoubleClick: { center.showGrid() },
-                        onStep: { center.moveAnchor(by: $0) }
+                        onDoubleClick: { center.showGrid() }
                     )
                 }
             }

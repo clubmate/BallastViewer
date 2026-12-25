@@ -648,21 +648,18 @@ final class CenterViewModel {
     // MARK: Navigation (spec §10.3 — always collapses to a single photo)
 
     /// Next/previous: ±1 in display order, stops at the ends. With no anchor,
-    /// next selects the first photo and previous the last. Returns whether the
-    /// anchor moved.
-    @discardableResult
-    func moveAnchor(by delta: Int) -> Bool {
-        guard !visiblePhotos.isEmpty else { return false }
+    /// next selects the first photo and previous the last.
+    func moveAnchor(by delta: Int) {
+        guard !visiblePhotos.isEmpty else { return }
         guard let anchor = selection.anchorId,
               let index = visibleIndexById[anchor]
         else {
             selection.selectSingle(delta > 0 ? visiblePhotos.first?.id : visiblePhotos.last?.id)
-            return true
+            return
         }
         let target = index + delta
-        guard visiblePhotos.indices.contains(target) else { return false }
+        guard visiblePhotos.indices.contains(target) else { return }
         selection.selectSingle(visiblePhotos[target].id)
-        return true
     }
 
     /// Move up/down one grid row: ± the column count; out-of-range moves are
