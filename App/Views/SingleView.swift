@@ -147,9 +147,10 @@ final class SingleImageNSView: NSView {
     /// What the last click stepped by (0 = nothing): a double-click slower
     /// than `stepDelay` takes back the step its first click made.
     private var lastStep = 0
-    /// Longer than an unhurried click, which would otherwise magnify instead
-    /// of stepping.
-    private static let holdDelay: Duration = .milliseconds(200)
+    /// Short, so magnifying feels immediate; an unhurried click may outlast it…
+    private static let holdDelay: Duration = .milliseconds(120)
+    /// …and still steps when released this soon without having been dragged.
+    private static let longestClick: TimeInterval = 0.22
     /// Movement that starts the magnification before the delay is over; less
     /// is the jitter of a click.
     private static let dragThreshold: CGFloat = 4
@@ -216,7 +217,10 @@ final class SingleImageNSView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
-        let wasClick = pendingZoom != nil && zoomSpot == nil
+        let isStill = hypot(lastDrag.x - pressStart.x, lastDrag.y - pressStart.y)
+            <= Self.dragThreshold
+        let wasClick = pendingZoom != nil && (zoomSpot == nil
+            || (isStill && event.timestamp - pressTime <= Self.longestClick))
         endZoom()
         guard wasClick else { return }
         // The photo is centred, so the view's middle is the photo's.
