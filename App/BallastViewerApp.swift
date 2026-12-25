@@ -131,6 +131,7 @@ struct BallastViewerApp: App {
                 .environment(canvasStore)
         }
         .defaultSize(width: 1100, height: 750)
+        .principalWindow()
 
         // Standalone first-pass selection utility — shares nothing with the
         // library window except the image surface.

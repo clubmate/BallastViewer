@@ -203,7 +203,8 @@ extension Scene {
     /// therefore got lost: after ESC the green button only zoomed until
     /// relaunch. The principal role makes SwiftUI itself keep the flag
     /// (`windowFullScreenBehavior(.enabled)` does not). macOS 14 has no such
-    /// API and keeps the one-shot flag from PickerWindowRegistrar.
+    /// API: there the Picker keeps the one-shot flag from PickerWindowRegistrar
+    /// and Canvas has no full screen of its own.
     func principalWindow() -> some Scene {
         if #available(macOS 15.0, *) {
             return windowManagerRole(.principal)
