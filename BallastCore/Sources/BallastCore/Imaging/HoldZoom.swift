@@ -1,8 +1,8 @@
 import CoreGraphics
 
-/// Press-and-hold magnification of a fit-scaled photo (U65): the photo is
-/// scaled around the pointer, so the spot under the pointer stays put and
-/// moving the pointer pans across the whole photo.
+/// Press-and-hold magnification of a fit-scaled photo (U65): the spot that
+/// was pressed moves to the middle of the view, and dragging pans across the
+/// whole photo.
 public enum HoldZoom {
     /// The factors offered in Settings ▸ Appearance, relative to the fitted
     /// photo.
@@ -27,26 +27,23 @@ public enum HoldZoom {
         )
     }
 
-    /// How much further than the mouse the magnified spot travels while
-    /// dragging, so the photo's edges are reached with less movement.
-    public static let panSpeed: CGFloat = 2
-
-    /// The magnified spot after the mouse moved by `delta`. Kept on the photo
-    /// at every step, so turning back at an edge responds at once.
+    /// The spot shown in the middle after the mouse moved by `delta`: moving
+    /// across a tenth of the fitted photo goes a tenth further, so the photo
+    /// travels `scale` times as far as the mouse. Kept on the photo at every
+    /// step, so turning back at an edge responds at once.
     public static func pan(_ spot: CGPoint, by delta: CGVector, photo: CGRect) -> CGPoint {
-        clamp(
-            CGPoint(x: spot.x + delta.dx * panSpeed, y: spot.y + delta.dy * panSpeed),
-            to: photo
-        )
+        clamp(CGPoint(x: spot.x + delta.dx, y: spot.y + delta.dy), to: photo)
     }
 
-    /// Centre of the magnified photo: `spot` stays where it is. Outside the
-    /// photo (letterbox area) its nearest edge point counts.
+    /// Centre of the magnified photo that puts `spot` into the middle of the
+    /// view — also near an edge, where the area beyond the photo stays empty.
+    /// `photo` is the fitted photo, centred in the view. Outside it (letterbox
+    /// area) its nearest edge point counts.
     public static func center(spot: CGPoint, photo: CGRect, scale: CGFloat) -> CGPoint {
         let spot = clamp(spot, to: photo)
         return CGPoint(
-            x: spot.x + (photo.midX - spot.x) * scale,
-            y: spot.y + (photo.midY - spot.y) * scale
+            x: photo.midX + (photo.midX - spot.x) * scale,
+            y: photo.midY + (photo.midY - spot.y) * scale
         )
     }
 

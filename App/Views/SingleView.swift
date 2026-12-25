@@ -96,7 +96,7 @@ struct SingleView: View {
 
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
 /// same display convention as the grid cells. Holding the left button
-/// magnifies the photo around the pointer (U65); a click on its left or right
+/// magnifies the photo with that spot in the middle (U65); a click on its left or right
 /// half steps (U66). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
@@ -126,7 +126,8 @@ final class SingleImageNSView: NSView {
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
     private var pixelSize = CGSize.zero
-    /// The spot (view coordinates) the photo is magnified around, while it is.
+    /// The spot of the fitted photo (view coordinates) shown in the middle
+    /// while the photo is magnified.
     private var zoomSpot: CGPoint?
     private var lastDrag = CGPoint.zero
     /// Starts the magnification once the button has been held for a moment,

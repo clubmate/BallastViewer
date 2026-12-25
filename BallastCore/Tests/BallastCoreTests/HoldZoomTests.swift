@@ -25,10 +25,10 @@ import Testing
     }
 
     @Test(arguments: [CGPoint(x: 500, y: 300), CGPoint(x: 360, y: 10), CGPoint(x: 640, y: 590)], HoldZoom.scales)
-    func spotUnderThePointerStaysPut(pointer: CGPoint, scale: Double) {
+    func pressedSpotMovesToTheMiddle(pointer: CGPoint, scale: Double) {
         let photo = CGRect(x: 350, y: 0, width: 300, height: 600)
         let moved = magnified(pointer, pointer: pointer, photo: photo, scale: scale)
-        #expect(abs(moved.x - pointer.x) < 0.001 && abs(moved.y - pointer.y) < 0.001)
+        #expect(abs(moved.x - photo.midX) < 0.001 && abs(moved.y - photo.midY) < 0.001)
     }
 
     @Test func pointerOutsideThePhotoCountsAsItsEdge() {
@@ -37,14 +37,14 @@ import Testing
             == HoldZoom.center(spot: CGPoint(x: 350, y: 600), photo: photo, scale: 2))
     }
 
-    @Test func panningOutrunsTheMouseAndStopsAtTheEdge() {
+    @Test func panningStopsAtTheEdge() {
         let photo = CGRect(x: 350, y: 0, width: 300, height: 600)
         let moved = HoldZoom.pan(CGPoint(x: 500, y: 300), by: CGVector(dx: 20, dy: -30), photo: photo)
-        #expect(moved == CGPoint(x: 540, y: 240))
+        #expect(moved == CGPoint(x: 520, y: 270))
         let edge = HoldZoom.pan(moved, by: CGVector(dx: 500, dy: 0), photo: photo)
-        #expect(edge == CGPoint(x: 650, y: 240))
+        #expect(edge == CGPoint(x: 650, y: 270))
         // Turning back responds at once, however far the mouse overshot.
-        #expect(HoldZoom.pan(edge, by: CGVector(dx: -10, dy: 0), photo: photo).x == 630)
+        #expect(HoldZoom.pan(edge, by: CGVector(dx: -10, dy: 0), photo: photo).x == 640)
     }
 
     @Test func storedScaleFallsBackToTwice() {
