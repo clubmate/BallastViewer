@@ -3,16 +3,21 @@ import BallastCore
 import SwiftUI
 
 /// The Picker utility window: folder list left (photos waiting, picks
-/// in `_auswahl` highlighted; collapsed via a grab-handle at its edge),
-/// current photo right. The small folder icon below the list changes the
+/// in `_auswahl` highlighted; hidden and resized like the
+/// panels of the main window: PaneDivider, View ▸ Hide Left Panel), current photo
+/// right. The small folder icon below the list changes the
 /// root. Keys: ← → step, ↑ ↓ previous/next folder, Space rotate, Return move to
 /// `_auswahl`, Backspace undo the last pick. Full screen is the native one
 /// (green button / ⌃⌘F); the title bar hides there like in any other app.
 struct PhotoPickerWindow: View {
     @Bindable var model: PhotoPickerModel
-    @State private var showFolders = true
+    @State private var panelWidth: CGFloat = PanelMetrics.storedWidth(
+        "pickerPanelWidth", range: Self.panelWidthRange, fallback: 260
+    )
+    @Environment(\.controlActiveState) private var controlActiveState
 
-    private let panelWidth: CGFloat = 260
+    /// Same range as the main window's left panel.
+    private static let panelWidthRange: ClosedRange<CGFloat> = 200...300
 
     var body: some View {
         HStack(spacing: 0) {
@@ -22,15 +27,20 @@ struct PhotoPickerWindow: View {
             folderList
                 .frame(width: panelWidth)
                 .background(Color(nsColor: .windowBackgroundColor))
-                .frame(width: showFolders ? panelWidth : 0, alignment: .trailing)
+                .frame(width: model.showFolders ? panelWidth : 0, alignment: .trailing)
                 .clipped()
-                .allowsHitTesting(showFolders)
+                .allowsHitTesting(model.showFolders)
+            if model.showFolders {
+                PaneDivider(width: $panelWidth, range: Self.panelWidthRange, direction: 1) {
+                    UserDefaults.standard.set(Double(panelWidth), forKey: "pickerPanelWidth")
+                } hide: {
+                    model.showFolders = false
+                }
+                // The photo pane would cover the right half of the grab area.
+                .zIndex(1)
+            }
             photoPane
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .overlay(alignment: .leading) {
-            panelHandle
-                .offset(x: showFolders ? panelWidth - 10 : 0)
         }
         // U16 guard notice: inline, non-blocking — the user just picks
         // another folder.
@@ -42,12 +52,16 @@ struct PhotoPickerWindow: View {
                     .padding(.vertical, 8)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                     .padding(.top, 12)
-                    .padding(.leading, showFolders ? panelWidth : 0)
+                    .padding(.leading, model.showFolders ? panelWidth : 0)
                     .transition(.opacity)
             }
         }
         .frame(minWidth: 700, minHeight: 450)
         .background(PickerWindowRegistrar(model: model))
+        .onChange(of: controlActiveState, initial: true) { _, state in
+            model.isKeyWindow = state == .key
+        }
+        .onDisappear { model.isKeyWindow = false }
         .task {
             #if DEBUG
             // Headless check hook: pre-select a root so the picker can be
@@ -94,22 +108,6 @@ struct PhotoPickerWindow: View {
             actions: { Button("OK") { model.errorMessage = nil } },
             message: { Text(model.errorMessage ?? "") }
         )
-    }
-
-    /// Small grab-handle at the panel edge: collapses the folder list, and
-    /// stays at the window's left edge to bring it back.
-    private var panelHandle: some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.15)) { showFolders.toggle() }
-        } label: {
-            Image(systemName: showFolders ? "chevron.left" : "chevron.right")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.secondary)
-                .frame(width: 20, height: 44)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
-        }
-        .buttonStyle(.plain)
-        .help(showFolders ? "Hide Folders" : "Show Folders")
     }
 
     @ViewBuilder

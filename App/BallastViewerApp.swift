@@ -102,7 +102,7 @@ struct BallastViewerApp: App {
             PhotoCommands(center: center, dispatcher: dispatcher, keyMap: keyMap)
             ViewCommands(
                 center: center, dispatcher: dispatcher, keyMap: keyMap, keywordPanel: keywordPanel,
-                recentKeywords: recentKeywords
+                recentKeywords: recentKeywords, picker: photoPicker
             )
             // U50: the AI menu — present only while Settings ▸ AI is switched on.
             AICommands(

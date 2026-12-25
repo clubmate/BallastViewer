@@ -36,6 +36,13 @@ final class PhotoPickerModel {
     /// mirroring the ShortcutMonitor whitelist pattern for the main window.
     weak var window: NSWindow?
 
+    /// The folder list is shown. Lives here (not in the view) so View ▸ Hide
+    /// Left Panel can reach it.
+    var showFolders = true
+    /// Observable mirror of the window's key state, kept by the view: decides
+    /// whether View ▸ Hide Left Panel means the picker or the main window.
+    var isKeyWindow = false
+
     private var orientations: [String: Int] = [:]
     private var imageCache: [String: CGImageBox] = [:]
     private var cacheOrder: [String] = []

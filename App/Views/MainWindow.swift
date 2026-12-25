@@ -13,6 +13,17 @@ enum PanelMetrics {
     static let barHeight: CGFloat = 42
     /// Footer row height inside panels that put a 1 pt Divider above it.
     static let footerHeight: CGFloat = barHeight - 1
+
+    /// A persisted panel width, clamped to its PaneDivider range so a stale
+    /// or hand-edited default cannot open a pane at a width the divider could
+    /// never produce.
+    static func storedWidth(
+        _ key: String, range: ClosedRange<CGFloat>, fallback: CGFloat
+    ) -> CGFloat {
+        let stored = UserDefaults.standard.double(forKey: key)
+        guard stored > 0 else { return fallback }
+        return min(range.upperBound, max(range.lowerBound, CGFloat(stored)))
+    }
 }
 
 struct MainWindow: View {
@@ -31,25 +42,15 @@ struct MainWindow: View {
     /// Panel widths, owned by us (not a split view — see libraryContent) so
     /// hide/show round-trips and relaunches keep the exact width. Persisted
     /// on drag end.
-    @State private var sidebarWidth: CGFloat = Self.storedPanelWidth(
+    @State private var sidebarWidth: CGFloat = PanelMetrics.storedWidth(
         "sidebarPanelWidth", range: Self.sidebarWidthRange, fallback: 300
     )
-    @State private var inspectorWidth: CGFloat = Self.storedPanelWidth(
+    @State private var inspectorWidth: CGFloat = PanelMetrics.storedWidth(
         "inspectorPanelWidth", range: Self.inspectorWidthRange, fallback: 350
     )
-    /// The PaneDivider ranges (spec §9.1) — persisted widths are clamped to
-    /// them so a stale or hand-edited default cannot open a pane at a width
-    /// the divider could never produce.
+    /// The PaneDivider ranges (spec §9.1).
     private static let sidebarWidthRange: ClosedRange<CGFloat> = 200...300
     private static let inspectorWidthRange: ClosedRange<CGFloat> = 250...350
-
-    private static func storedPanelWidth(
-        _ key: String, range: ClosedRange<CGFloat>, fallback: CGFloat
-    ) -> CGFloat {
-        let stored = UserDefaults.standard.double(forKey: key)
-        guard stored > 0 else { return fallback }
-        return min(range.upperBound, max(range.lowerBound, CGFloat(stored)))
-    }
 
     /// Titlebar-separator tone: soft black over the dark chrome, fainter in
     /// light mode.
@@ -229,6 +230,8 @@ struct MainWindow: View {
                         .frame(width: effective.sidebar)
                     PaneDivider(width: $sidebarWidth, range: Self.sidebarWidthRange, direction: 1) {
                         UserDefaults.standard.set(Double(sidebarWidth), forKey: "sidebarPanelWidth")
+                    } hide: {
+                        center.showLeftPanel = false
                     }
                 }
                 centerPane
@@ -236,6 +239,8 @@ struct MainWindow: View {
                 if center.showRightPanel {
                     PaneDivider(width: $inspectorWidth, range: Self.inspectorWidthRange, direction: -1) {
                         UserDefaults.standard.set(Double(inspectorWidth), forKey: "inspectorPanelWidth")
+                    } hide: {
+                        center.showRightPanel = false
                     }
                     InspectorView()
                         .frame(width: effective.inspector)
@@ -370,12 +375,14 @@ struct MainWindow: View {
 
 /// A 1 pt divider in the panel material with a wider invisible grab area.
 /// `direction` is +1 when dragging right widens the pane (sidebar) and -1
-/// when it narrows it (inspector); `commit` runs on drag end.
-private struct PaneDivider: View {
+/// when it narrows it (inspector); `commit` runs on drag end, `hide` on a
+/// double-click (U64). Shared with the Picker's folder list.
+struct PaneDivider: View {
     @Binding var width: CGFloat
     let range: ClosedRange<CGFloat>
     let direction: CGFloat
     let commit: () -> Void
+    let hide: () -> Void
 
     /// Width captured at drag start; the drag applies its cumulative delta.
     @State private var dragBase: CGFloat?
@@ -411,6 +418,7 @@ private struct PaneDivider: View {
                                 commit()
                             }
                     )
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { hide() })
                     .onDisappear(perform: popCursor)
             }
     }

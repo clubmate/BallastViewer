@@ -10,11 +10,17 @@ struct ViewCommands: Commands {
     let keyMap: KeyMapStore
     let keywordPanel: KeywordPanelModel
     let recentKeywords: RecentKeywordsModel
+    let picker: PhotoPickerModel
 
     var body: some Commands {
         CommandGroup(after: .sidebar) {
             Divider()
-            toggle(shown: center.showLeftPanel, name: "Left Panel", action: .toggleLeftPanel)
+            // U64: with the Picker in front, the same item (and shortcut)
+            // means its folder list.
+            toggle(
+                shown: picker.isKeyWindow ? picker.showFolders : center.showLeftPanel,
+                name: "Left Panel", action: .toggleLeftPanel
+            )
             toggle(shown: center.showRightPanel, name: "Right Panel", action: .toggleRightPanel)
             toggle(shown: center.showBottomPanel, name: "Bottom Panel", action: .toggleBottomPanel)
             Divider()
@@ -42,7 +48,11 @@ struct ViewCommands: Commands {
     @ViewBuilder
     private func toggle(shown: Bool, name: String, action: AppAction) -> some View {
         let button = Button(shown ? "Hide \(name)" : "Show \(name)") {
-            dispatcher.dispatch(.app(action), source: .menu)
+            if action == .toggleLeftPanel, picker.isKeyWindow {
+                picker.showFolders.toggle()
+            } else {
+                dispatcher.dispatch(.app(action), source: .menu)
+            }
         }
         if let shortcut = menuShortcut(for: action, in: keyMap.map) {
             button.keyboardShortcut(shortcut)

@@ -34,6 +34,7 @@ BallastViewer is a keyboard-first tool for the unglamorous part of photography: 
 - **Instant rotation** via stored orientation — display-only, files untouched, no re-decode.
 - **Search** matches keywords and filenames, on top of the active collection; space-separated terms combine with OR (`PARIS ROME`), and `LOCATION > ROME` stays one path term. Star chips beside the field add an exact-rating filter on top.
 - **Keyboard-first:** every shortcut is remappable; `s` jumps into search, `k` into keyword entry, ⌘A selects all.
+- **Panels out of the way:** drag a panel's edge to resize it, double-click the edge to hide it; ⌥⌘L or the View menu brings the left one back. Works the same in the Picker.
 - **Full undo** for ratings, rotations, keyword changes, and even folder removal.
 
 ### Keywords
