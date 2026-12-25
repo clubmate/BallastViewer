@@ -4,8 +4,16 @@ import CoreGraphics
 /// scaled around the pointer, so the spot under the pointer stays put and
 /// moving the pointer pans across the whole photo.
 public enum HoldZoom {
-    /// Twice the size of the fitted photo.
-    public static let scale: CGFloat = 2
+    /// The factors offered in Settings ▸ Appearance, relative to the fitted
+    /// photo.
+    public static let scales: [Double] = [1.5, 2, 2.5, 3, 4]
+    public static let defaultScale: Double = 2
+
+    /// A stored factor, or the default for anything that is not on offer
+    /// (never set, or a hand-edited preference).
+    public static func validScale(_ stored: Double) -> Double {
+        scales.contains(stored) ? stored : defaultScale
+    }
 
     /// Rect an aspect-fitted photo covers inside `bounds`. `size` is the
     /// photo's size as displayed (after its orientation is applied).
@@ -21,7 +29,7 @@ public enum HoldZoom {
 
     /// Centre of the magnified photo. A pointer outside the photo (letterbox
     /// area, or dragged out of the view) counts as its nearest edge point.
-    public static func center(pointer: CGPoint, photo: CGRect) -> CGPoint {
+    public static func center(pointer: CGPoint, photo: CGRect, scale: CGFloat) -> CGPoint {
         let x = min(max(pointer.x, photo.minX), photo.maxX)
         let y = min(max(pointer.y, photo.minY), photo.maxY)
         return CGPoint(

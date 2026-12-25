@@ -1,12 +1,15 @@
+import BallastCore
 import SwiftUI
 
-/// Settings ▸ Appearance: centre background and selection colours. Grid
+/// Settings ▸ Appearance: centre background and selection colours, and the
+/// hold-to-magnify factor (U65). Grid
 /// spacing is fixed in code (`PhotoGridView.spacing`). Values live in
 /// `AppearanceStore` (UserDefaults).
 struct AppearanceSettingsView: View {
     @Environment(AppearanceStore.self) private var appearance
 
     var body: some View {
+        @Bindable var appearance = appearance
         Form {
             Section("Color") {
                 ColorPicker(
@@ -19,6 +22,16 @@ struct AppearanceSettingsView: View {
                     selection: colorBinding(\.selectionHex),
                     supportsOpacity: false
                 )
+            }
+            Section("Single View") {
+                Picker("Magnification", selection: $appearance.holdZoomScale) {
+                    ForEach(HoldZoom.scales, id: \.self) { scale in
+                        Text("\(scale.formatted())×").tag(scale)
+                    }
+                }
+                Text("While the mouse button is held on a photo")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

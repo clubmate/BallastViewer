@@ -136,6 +136,7 @@ struct BallastViewerApp: App {
         // library window except the image surface.
         Window("Picker", id: "photoPicker") {
             PhotoPickerWindow(model: photoPicker)
+                .environment(appearance)
         }
         .defaultSize(width: 1100, height: 750)
         .principalWindow()

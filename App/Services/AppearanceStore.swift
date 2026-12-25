@@ -10,6 +10,7 @@ import SwiftUI
 final class AppearanceStore {
     private static let backgroundKey = "backgroundColor"
     private static let selectionKey = "selectionColor"
+    private static let holdZoomKey = "holdZoomScale"
     private static let debounceKey = "midiDebounceTime"
     private static let outputKey = "midiOutputDestination"
 
@@ -36,6 +37,12 @@ final class AppearanceStore {
         didSet { UserDefaults.standard.set(selectionHex, forKey: Self.selectionKey) }
     }
 
+    /// U65: how much larger the photo gets while the mouse button is held in
+    /// single view and the Picker; one of `HoldZoom.scales`.
+    var holdZoomScale: Double {
+        didSet { UserDefaults.standard.set(holdZoomScale, forKey: Self.holdZoomKey) }
+    }
+
     /// Per-action MIDI debounce in milliseconds, 0 = off (spec §13.4).
     var midiDebounceMs: Int {
         didSet { UserDefaults.standard.set(midiDebounceMs, forKey: Self.debounceKey) }
@@ -55,6 +62,7 @@ final class AppearanceStore {
             .flatMap(HexColor.parse)?.formatted ?? Self.defaultBackgroundHex
         selectionHex = defaults.string(forKey: Self.selectionKey)
             .flatMap(HexColor.parse)?.formatted ?? Self.defaultSelectionHex
+        holdZoomScale = HoldZoom.validScale(defaults.double(forKey: Self.holdZoomKey))
         midiDebounceMs = defaults.integer(forKey: Self.debounceKey)
         midiOutputDestination = defaults.string(forKey: Self.outputKey) ?? ""
     }

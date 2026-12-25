@@ -100,6 +100,7 @@ struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
     let orientation: Int
     var onDoubleClick: () -> Void = {}
+    @Environment(AppearanceStore.self) private var appearance
 
     func makeNSView(context: Context) -> SingleImageNSView {
         SingleImageNSView()
@@ -108,11 +109,14 @@ struct SingleImageSurface: NSViewRepresentable {
     func updateNSView(_ view: SingleImageNSView, context: Context) {
         view.display(image: image, orientation: orientation)
         view.onDoubleClick = onDoubleClick
+        view.zoomScale = appearance.holdZoomScale
     }
 }
 
 final class SingleImageNSView: NSView {
     var onDoubleClick: (() -> Void)?
+    /// Hold-to-magnify factor (Settings ▸ Appearance).
+    var zoomScale: CGFloat = HoldZoom.defaultScale
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
     private var pixelSize = CGSize.zero
@@ -219,11 +223,12 @@ final class SingleImageNSView: NSView {
             return
         }
         imageLayer.position = HoldZoom.center(
-            pointer: zoomPointer, photo: HoldZoom.fittedRect(size: displayedSize, in: bounds)
+            pointer: zoomPointer, photo: HoldZoom.fittedRect(size: displayedSize, in: bounds),
+            scale: zoomScale
         )
         // A uniform scale commutes with the orientation's rotation/mirroring.
         imageLayer.setAffineTransform(
-            transform.affineTransform.scaledBy(x: HoldZoom.scale, y: HoldZoom.scale)
+            transform.affineTransform.scaledBy(x: zoomScale, y: zoomScale)
         )
     }
 }
