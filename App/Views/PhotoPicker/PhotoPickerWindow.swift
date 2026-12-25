@@ -122,6 +122,7 @@ struct PhotoPickerWindow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
+            VStack(spacing: 0) {
             ScrollViewReader { proxy in
             List(model.folders, selection: $model.selectedFolderID) { folder in
                 HStack {
@@ -149,35 +150,28 @@ struct PhotoPickerWindow: View {
             .onChange(of: model.selectedFolderID) { _, id in
                 if let id { proxy.scrollTo(id) }
             }
-            // An inset, not an overlay: the last folder can scroll clear of it.
-            .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
-                changeRootButton
             }
+            Divider()
+            footer
             }
         }
     }
 
-    /// Swaps the root for another one — also the way out of a root without
+    /// Same footer as the library sidebar and the canvas list. The button
+    /// swaps the root for another one — also the way out of a root without
     /// any photo folders.
-    private var changeRootButton: some View {
-        Button { model.chooseRoot() } label: {
-            Image(systemName: "folder")
-                .font(.system(size: 14))
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                        .font(.system(size: 9, weight: .bold))
-                        .background(Color(nsColor: .windowBackgroundColor), in: Circle())
-                        .offset(x: 4, y: 3)
-                }
-                .foregroundStyle(.secondary)
-                .frame(width: 30, height: 26)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
-                .contentShape(Rectangle())
+    private var footer: some View {
+        HStack {
+            Button { model.chooseRoot() } label: {
+                Image(systemName: "folder.badge.gearshape")
+            }
+            .buttonStyle(.borderless)
+            .help("Change Folder…")
+            .accessibilityLabel("Change Folder")
+            Spacer()
         }
-        .buttonStyle(.plain)
-        .help("Change Folder…")
-        .accessibilityLabel("Change Folder")
-        .padding(8)
+        .padding(.horizontal, 8)
+        .frame(height: PanelMetrics.footerHeight)
     }
 
     @ViewBuilder
