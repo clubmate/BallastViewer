@@ -183,7 +183,10 @@ struct PhotoPickerWindow: View {
                     .font(.largeTitle)
                     .foregroundStyle(.red)
             } else if let box = model.currentImage, model.currentPhoto != nil {
-                SingleImageSurface(image: box.image, orientation: model.currentOrientation)
+                SingleImageSurface(
+                    image: box.image, orientation: model.currentOrientation,
+                    onStep: { model.step($0); return true }
+                )
             } else if model.currentPhoto == nil {
                 Text(model.selectedFolder == nil ? "No Folder Selected" : "No Photos Left")
                     .font(.title)

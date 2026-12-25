@@ -18,6 +18,9 @@ struct SingleView: View {
     /// switch back to grid mode (mirror of the grid's double-click into
     /// single mode).
     var onDoubleClick: () -> Void = {}
+    /// Click on the photo's left (-1) or right (+1) third; returns whether
+    /// there was a photo to step to.
+    var onStep: (Int) -> Bool = { _ in false }
 
     /// Results carry the path AND orientation they were loaded for: when
     /// stepping quickly, the body renders for the NEW photo while the state
@@ -69,19 +72,17 @@ struct SingleView: View {
     @ViewBuilder
     private func content(for photo: GridPhoto) -> some View {
         switch state {
-        case .loaded(let image, let path, _) where path == photo.path:
+        case .loaded(let image, let path, let orientation):
             // Decoded unrotated; the stored orientation is applied at the
-            // layer level so the rotate action is instant (Q5).
-            SingleImageSurface(
-                image: image, orientation: photo.orientation,
-                onDoubleClick: onDoubleClick
-            )
-        case .loaded(let image, _, let orientation):
-            // Stale: the previous photo bridges the gap while the new decode
+            // layer level so the rotate action is instant (Q5). Stale (other
+            // path): the previous photo bridges the gap while the new decode
             // runs — with ITS orientation, so nothing flashes mis-rotated.
+            // One branch for both: swapping the view when the decode lands
+            // would lose the mouse-up of a click in progress (U66).
             SingleImageSurface(
-                image: image, orientation: orientation,
-                onDoubleClick: onDoubleClick
+                image: image,
+                orientation: path == photo.path ? photo.orientation : orientation,
+                onDoubleClick: onDoubleClick, onStep: onStep
             )
         case .failed(let path) where path == photo.path:
             Image(systemName: "exclamationmark.triangle.fill")
@@ -95,11 +96,14 @@ struct SingleView: View {
 
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
 /// same display convention as the grid cells. Holding the left button
-/// magnifies the photo around the pointer (U65). Shared with the Picker.
+/// magnifies the photo around the pointer (U65); a click on its left or right
+/// third steps (U66). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
     let orientation: Int
-    var onDoubleClick: () -> Void = {}
+    /// nil (Picker): a quick second click is just another click.
+    var onDoubleClick: (() -> Void)?
+    var onStep: (Int) -> Bool = { _ in false }
     @Environment(AppearanceStore.self) private var appearance
 
     func makeNSView(context: Context) -> SingleImageNSView {
@@ -109,12 +113,14 @@ struct SingleImageSurface: NSViewRepresentable {
     func updateNSView(_ view: SingleImageNSView, context: Context) {
         view.display(image: image, orientation: orientation)
         view.onDoubleClick = onDoubleClick
+        view.onStep = onStep
         view.zoomScale = appearance.holdZoomScale
     }
 }
 
 final class SingleImageNSView: NSView {
     var onDoubleClick: (() -> Void)?
+    var onStep: ((Int) -> Bool)?
     /// Hold-to-magnify factor (Settings ▸ Appearance).
     var zoomScale: CGFloat = HoldZoom.defaultScale
     private let imageLayer = CALayer()
@@ -123,9 +129,19 @@ final class SingleImageNSView: NSView {
     /// Pointer position (view coordinates) while the photo is magnified.
     private var zoomPointer: CGPoint?
     /// Starts the magnification once the button has been held for a moment,
-    /// so a click or double-click never makes the photo jump.
+    /// so a click or double-click never makes the photo jump. Non-nil from
+    /// mouse-down to mouse-up.
     private var pendingZoom: Task<Void, Never>?
-    private static let holdDelay: Duration = .milliseconds(120)
+    private var pressStart = CGPoint.zero
+    /// What the last click stepped by (0 = nothing), so a double-click can
+    /// take back the step its first click made.
+    private var lastStep = 0
+    /// Longer than an unhurried click, which would otherwise magnify instead
+    /// of stepping.
+    private static let holdDelay: Duration = .milliseconds(200)
+    /// Movement that starts the magnification before the delay is over; less
+    /// is the jitter of a click.
+    private static let dragThreshold: CGFloat = 4
 
     init() {
         super.init(frame: .zero)
@@ -149,12 +165,17 @@ final class SingleImageNSView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount >= 2 {
+        let pointer = convert(event.locationInWindow, from: nil)
+        if event.clickCount >= 2, let onDoubleClick {
             endZoom()
-            onDoubleClick?()
+            // Back to the photo that was double-clicked.
+            if lastStep != 0 { _ = onStep?(-lastStep) }
+            lastStep = 0
+            onDoubleClick()
         } else {
+            lastStep = 0
             super.mouseDown(with: event)
-            let pointer = convert(event.locationInWindow, from: nil)
+            pressStart = pointer
             pendingZoom?.cancel()
             pendingZoom = Task { [weak self] in
                 try? await Task.sleep(for: Self.holdDelay)
@@ -168,18 +189,37 @@ final class SingleImageNSView: NSView {
         super.mouseDragged(with: event)
         // nil: this press already ended (or was a double-click).
         guard pendingZoom != nil else { return }
-        zoom(at: convert(event.locationInWindow, from: nil))
+        let pointer = convert(event.locationInWindow, from: nil)
+        guard zoomPointer != nil
+            || hypot(pointer.x - pressStart.x, pointer.y - pressStart.y) > Self.dragThreshold
+        else { return }
+        zoom(at: pointer)
     }
 
     override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
+        let wasClick = pendingZoom != nil && zoomPointer == nil
         endZoom()
+        guard wasClick else { return }
+        switch clickZone(at: pressStart) {
+        case .previous: if onStep?(-1) == true { lastStep = -1 }
+        case .next: if onStep?(1) == true { lastStep = 1 }
+        case .middle: break
+        }
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         // Taken off screen mid-press: the mouse-up never arrives.
         if window == nil { endZoom() }
+    }
+
+    private var fittedPhoto: CGRect {
+        HoldZoom.fittedRect(size: displayedSize, in: bounds)
+    }
+
+    private func clickZone(at pointer: CGPoint) -> PhotoClickZone {
+        PhotoClickZone(x: pointer.x, photo: fittedPhoto)
     }
 
     private func zoom(at pointer: CGPoint) {
@@ -223,8 +263,7 @@ final class SingleImageNSView: NSView {
             return
         }
         imageLayer.position = HoldZoom.center(
-            pointer: zoomPointer, photo: HoldZoom.fittedRect(size: displayedSize, in: bounds),
-            scale: zoomScale
+            pointer: zoomPointer, photo: fittedPhoto, scale: zoomScale
         )
         // A uniform scale commutes with the orientation's rotation/mirroring.
         imageLayer.setAffineTransform(
