@@ -18,7 +18,7 @@ struct SingleView: View {
     /// switch back to grid mode (mirror of the grid's double-click into
     /// single mode).
     var onDoubleClick: () -> Void = {}
-    /// Click on the photo's left (-1) or right (+1) third; returns whether
+    /// Click on the left (-1) or right (+1) half; returns whether
     /// there was a photo to step to.
     var onStep: (Int) -> Bool = { _ in false }
 
@@ -97,7 +97,7 @@ struct SingleView: View {
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
 /// same display convention as the grid cells. Holding the left button
 /// magnifies the photo around the pointer (U65); a click on its left or right
-/// third steps (U66). Shared with the Picker.
+/// half steps (U66). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
     let orientation: Int
@@ -201,11 +201,9 @@ final class SingleImageNSView: NSView {
         let wasClick = pendingZoom != nil && zoomPointer == nil
         endZoom()
         guard wasClick else { return }
-        switch clickZone(at: pressStart) {
-        case .previous: if onStep?(-1) == true { lastStep = -1 }
-        case .next: if onStep?(1) == true { lastStep = 1 }
-        case .middle: break
-        }
+        // The photo is centred, so the view's middle is the photo's.
+        let step = pressStart.x < bounds.midX ? -1 : 1
+        if onStep?(step) == true { lastStep = step }
     }
 
     override func viewDidMoveToWindow() {
@@ -216,10 +214,6 @@ final class SingleImageNSView: NSView {
 
     private var fittedPhoto: CGRect {
         HoldZoom.fittedRect(size: displayedSize, in: bounds)
-    }
-
-    private func clickZone(at pointer: CGPoint) -> PhotoClickZone {
-        PhotoClickZone(x: pointer.x, photo: fittedPhoto)
     }
 
     private func zoom(at pointer: CGPoint) {

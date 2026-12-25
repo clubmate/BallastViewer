@@ -36,7 +36,6 @@ struct BackupStatusSection: View {
 
     private var header: some View {
         HStack(spacing: 4) {
-            Image(systemName: "externaldrive.badge.timemachine").font(.caption2)
             Text("BACKUP")
                 .font(.caption.weight(.semibold))
             Spacer(minLength: 0)
@@ -83,6 +82,8 @@ struct BackupStatusSection: View {
                 }
             }
         }
+        // Flush with the header; the due notice alone would be centred.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
     }
