@@ -94,7 +94,8 @@ struct SingleView: View {
 }
 
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
-/// same display convention as the grid cells.
+/// same display convention as the grid cells. Holding the left button
+/// magnifies the photo around the pointer (U65). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
     let orientation: Int
@@ -114,10 +115,19 @@ final class SingleImageNSView: NSView {
     var onDoubleClick: (() -> Void)?
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
+    private var pixelSize = CGSize.zero
+    /// Pointer position (view coordinates) while the photo is magnified.
+    private var zoomPointer: CGPoint?
+    /// Starts the magnification once the button has been held for a moment,
+    /// so a click or double-click never makes the photo jump.
+    private var pendingZoom: Task<Void, Never>?
+    private static let holdDelay: Duration = .milliseconds(120)
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
+        // The magnified photo is larger than the view.
+        layer?.masksToBounds = true
         imageLayer.contentsGravity = .resizeAspect
         layer?.addSublayer(imageLayer)
     }
@@ -127,6 +137,7 @@ final class SingleImageNSView: NSView {
 
     func display(image: CGImage, orientation: Int) {
         transform = OrientationTransform.forEXIF(orientation)
+        pixelSize = CGSize(width: image.width, height: image.height)
         CATransaction.withoutAnimation {
             imageLayer.contents = image
             applyLayout()
@@ -135,10 +146,49 @@ final class SingleImageNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if event.clickCount >= 2 {
+            endZoom()
             onDoubleClick?()
         } else {
             super.mouseDown(with: event)
+            let pointer = convert(event.locationInWindow, from: nil)
+            pendingZoom?.cancel()
+            pendingZoom = Task { [weak self] in
+                try? await Task.sleep(for: Self.holdDelay)
+                guard !Task.isCancelled else { return }
+                self?.zoom(at: pointer)
+            }
         }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        super.mouseDragged(with: event)
+        // nil: this press already ended (or was a double-click).
+        guard pendingZoom != nil else { return }
+        zoom(at: convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        endZoom()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Taken off screen mid-press: the mouse-up never arrives.
+        if window == nil { endZoom() }
+    }
+
+    private func zoom(at pointer: CGPoint) {
+        zoomPointer = pointer
+        CATransaction.withoutAnimation { applyLayout() }
+    }
+
+    private func endZoom() {
+        pendingZoom?.cancel()
+        pendingZoom = nil
+        guard zoomPointer != nil else { return }
+        zoomPointer = nil
+        CATransaction.withoutAnimation { applyLayout() }
     }
 
     override func layout() {
@@ -151,6 +201,11 @@ final class SingleImageNSView: NSView {
         imageLayer.contentsScale = window?.backingScaleFactor ?? 2
     }
 
+    private var displayedSize: CGSize {
+        transform.swapsDimensions
+            ? CGSize(width: pixelSize.height, height: pixelSize.width) : pixelSize
+    }
+
     /// For 90°/270° the layer gets swapped bounds so the aspect-fit happens in
     /// the rotated frame — the rendered footprint then matches the view again.
     private func applyLayout() {
@@ -158,7 +213,17 @@ final class SingleImageNSView: NSView {
             ? CGSize(width: bounds.height, height: bounds.width)
             : bounds.size
         imageLayer.bounds = CGRect(origin: .zero, size: size)
-        imageLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
-        imageLayer.setAffineTransform(transform.affineTransform)
+        guard let zoomPointer else {
+            imageLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            imageLayer.setAffineTransform(transform.affineTransform)
+            return
+        }
+        imageLayer.position = HoldZoom.center(
+            pointer: zoomPointer, photo: HoldZoom.fittedRect(size: displayedSize, in: bounds)
+        )
+        // A uniform scale commutes with the orientation's rotation/mirroring.
+        imageLayer.setAffineTransform(
+            transform.affineTransform.scaledBy(x: HoldZoom.scale, y: HoldZoom.scale)
+        )
     }
 }
