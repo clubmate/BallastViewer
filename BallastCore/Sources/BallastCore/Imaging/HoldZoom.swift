@@ -27,14 +27,33 @@ public enum HoldZoom {
         )
     }
 
-    /// Centre of the magnified photo. A pointer outside the photo (letterbox
-    /// area, or dragged out of the view) counts as its nearest edge point.
-    public static func center(pointer: CGPoint, photo: CGRect, scale: CGFloat) -> CGPoint {
-        let x = min(max(pointer.x, photo.minX), photo.maxX)
-        let y = min(max(pointer.y, photo.minY), photo.maxY)
+    /// How much further than the mouse the magnified spot travels while
+    /// dragging, so the photo's edges are reached with less movement.
+    public static let panSpeed: CGFloat = 2
+
+    /// The magnified spot after the mouse moved by `delta`. Kept on the photo
+    /// at every step, so turning back at an edge responds at once.
+    public static func pan(_ spot: CGPoint, by delta: CGVector, photo: CGRect) -> CGPoint {
+        clamp(
+            CGPoint(x: spot.x + delta.dx * panSpeed, y: spot.y + delta.dy * panSpeed),
+            to: photo
+        )
+    }
+
+    /// Centre of the magnified photo: `spot` stays where it is. Outside the
+    /// photo (letterbox area) its nearest edge point counts.
+    public static func center(spot: CGPoint, photo: CGRect, scale: CGFloat) -> CGPoint {
+        let spot = clamp(spot, to: photo)
         return CGPoint(
-            x: x + (photo.midX - x) * scale,
-            y: y + (photo.midY - y) * scale
+            x: spot.x + (photo.midX - spot.x) * scale,
+            y: spot.y + (photo.midY - spot.y) * scale
+        )
+    }
+
+    private static func clamp(_ point: CGPoint, to photo: CGRect) -> CGPoint {
+        CGPoint(
+            x: min(max(point.x, photo.minX), photo.maxX),
+            y: min(max(point.y, photo.minY), photo.maxY)
         )
     }
 }

@@ -126,15 +126,23 @@ final class SingleImageNSView: NSView {
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
     private var pixelSize = CGSize.zero
-    /// Pointer position (view coordinates) while the photo is magnified.
-    private var zoomPointer: CGPoint?
+    /// The spot (view coordinates) the photo is magnified around, while it is.
+    private var zoomSpot: CGPoint?
+    private var lastDrag = CGPoint.zero
     /// Starts the magnification once the button has been held for a moment,
     /// so a click or double-click never makes the photo jump. Non-nil from
     /// mouse-down to mouse-up.
     private var pendingZoom: Task<Void, Never>?
     private var pressStart = CGPoint.zero
-    /// What the last click stepped by (0 = nothing), so a double-click can
-    /// take back the step its first click made.
+    private var pressTime: TimeInterval = 0
+    /// A click waiting out a possible second one, so a double-click does not
+    /// flash the neighbouring photo.
+    private var pendingStep: (delta: Int, timer: Task<Void, Never>)?
+    /// Long enough for a normal double-click; the system's own limit (0.5 s by
+    /// default) would make every step feel slow.
+    private static let stepDelay: TimeInterval = 0.3
+    /// What the last click stepped by (0 = nothing): a double-click slower
+    /// than `stepDelay` takes back the step its first click made.
     private var lastStep = 0
     /// Longer than an unhurried click, which would otherwise magnify instead
     /// of stepping.
@@ -168,14 +176,19 @@ final class SingleImageNSView: NSView {
         let pointer = convert(event.locationInWindow, from: nil)
         if event.clickCount >= 2, let onDoubleClick {
             endZoom()
+            cancelPendingStep()
             // Back to the photo that was double-clicked.
             if lastStep != 0 { _ = onStep?(-lastStep) }
             lastStep = 0
             onDoubleClick()
         } else {
+            // A separate click elsewhere: the waiting one was no double-click.
+            performPendingStep()
             lastStep = 0
             super.mouseDown(with: event)
             pressStart = pointer
+            pressTime = event.timestamp
+            lastDrag = pointer
             pendingZoom?.cancel()
             pendingZoom = Task { [weak self] in
                 try? await Task.sleep(for: Self.holdDelay)
@@ -190,42 +203,68 @@ final class SingleImageNSView: NSView {
         // nil: this press already ended (or was a double-click).
         guard pendingZoom != nil else { return }
         let pointer = convert(event.locationInWindow, from: nil)
-        guard zoomPointer != nil
+        guard zoomSpot != nil
             || hypot(pointer.x - pressStart.x, pointer.y - pressStart.y) > Self.dragThreshold
         else { return }
-        zoom(at: pointer)
+        let delta = CGVector(dx: pointer.x - lastDrag.x, dy: pointer.y - lastDrag.y)
+        lastDrag = pointer
+        zoom(at: HoldZoom.pan(zoomSpot ?? pressStart, by: delta, photo: fittedPhoto))
     }
 
     override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
-        let wasClick = pendingZoom != nil && zoomPointer == nil
+        let wasClick = pendingZoom != nil && zoomSpot == nil
         endZoom()
         guard wasClick else { return }
         // The photo is centred, so the view's middle is the photo's.
         let step = pressStart.x < bounds.midX ? -1 : 1
+        guard onDoubleClick != nil else {  // Picker: nothing to wait for
+            _ = onStep?(step)
+            return
+        }
+        let delay = min(NSEvent.doubleClickInterval, Self.stepDelay)
+            - (ProcessInfo.processInfo.systemUptime - pressTime)
+        pendingStep = (step, Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(delay, 0)))
+            guard !Task.isCancelled else { return }
+            self?.performPendingStep()
+        })
+    }
+
+    private func performPendingStep() {
+        guard let step = pendingStep?.delta else { return }
+        cancelPendingStep()
         if onStep?(step) == true { lastStep = step }
+    }
+
+    private func cancelPendingStep() {
+        pendingStep?.timer.cancel()
+        pendingStep = nil
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         // Taken off screen mid-press: the mouse-up never arrives.
-        if window == nil { endZoom() }
+        if window == nil {
+            endZoom()
+            cancelPendingStep()
+        }
     }
 
     private var fittedPhoto: CGRect {
         HoldZoom.fittedRect(size: displayedSize, in: bounds)
     }
 
-    private func zoom(at pointer: CGPoint) {
-        zoomPointer = pointer
+    private func zoom(at spot: CGPoint) {
+        zoomSpot = spot
         CATransaction.withoutAnimation { applyLayout() }
     }
 
     private func endZoom() {
         pendingZoom?.cancel()
         pendingZoom = nil
-        guard zoomPointer != nil else { return }
-        zoomPointer = nil
+        guard zoomSpot != nil else { return }
+        zoomSpot = nil
         CATransaction.withoutAnimation { applyLayout() }
     }
 
@@ -251,13 +290,13 @@ final class SingleImageNSView: NSView {
             ? CGSize(width: bounds.height, height: bounds.width)
             : bounds.size
         imageLayer.bounds = CGRect(origin: .zero, size: size)
-        guard let zoomPointer else {
+        guard let zoomSpot else {
             imageLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
             imageLayer.setAffineTransform(transform.affineTransform)
             return
         }
         imageLayer.position = HoldZoom.center(
-            pointer: zoomPointer, photo: fittedPhoto, scale: zoomScale
+            spot: zoomSpot, photo: fittedPhoto, scale: zoomScale
         )
         // A uniform scale commutes with the orientation's rotation/mirroring.
         imageLayer.setAffineTransform(
