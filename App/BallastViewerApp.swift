@@ -138,6 +138,7 @@ struct BallastViewerApp: App {
             PhotoPickerWindow(model: photoPicker)
         }
         .defaultSize(width: 1100, height: 750)
+        .principalWindow()
 
         Settings {
             SettingsView()

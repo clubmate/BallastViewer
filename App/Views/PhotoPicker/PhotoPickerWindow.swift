@@ -195,6 +195,23 @@ struct PhotoPickerWindow: View {
     }
 }
 
+extension Scene {
+    /// SwiftUI gives every `Window` scene but the first the auxiliary role —
+    /// no full screen of its own — and rewrites the NSWindow's
+    /// `collectionBehavior` on window updates (entering and leaving full
+    /// screen included). Setting `.fullScreenPrimary` once on the window
+    /// therefore got lost: after ESC the green button only zoomed until
+    /// relaunch. The principal role makes SwiftUI itself keep the flag
+    /// (`windowFullScreenBehavior(.enabled)` does not). macOS 14 has no such
+    /// API and keeps the one-shot flag from PickerWindowRegistrar.
+    func principalWindow() -> some Scene {
+        if #available(macOS 15.0, *) {
+            return windowManagerRole(.principal)
+        }
+        return self
+    }
+}
+
 /// Hands the hosting NSWindow to the picker model's key monitor whitelist.
 private struct PickerWindowRegistrar: NSViewRepresentable {
     let model: PhotoPickerModel
