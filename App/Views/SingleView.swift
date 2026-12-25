@@ -96,7 +96,7 @@ struct SingleView: View {
 
 /// Layer-backed fit-scaled image with the EXIF transform applied on top —
 /// same display convention as the grid cells. Holding the left button
-/// magnifies the photo with that spot in the middle (U65); a click on its left or right
+/// magnifies the photo around the pointer (U65); a click on its left or right
 /// half steps (U66). Shared with the Picker.
 struct SingleImageSurface: NSViewRepresentable {
     let image: CGImage
@@ -126,8 +126,7 @@ final class SingleImageNSView: NSView {
     private let imageLayer = CALayer()
     private var transform = OrientationTransform.forEXIF(1)
     private var pixelSize = CGSize.zero
-    /// The spot of the fitted photo (view coordinates) shown in the middle
-    /// while the photo is magnified.
+    /// The spot (view coordinates) the photo is magnified around, while it is.
     private var zoomSpot: CGPoint?
     private var lastDrag = CGPoint.zero
     /// Starts the magnification once the button has been held for a moment,
@@ -139,9 +138,12 @@ final class SingleImageNSView: NSView {
     /// A click waiting out a possible second one, so a double-click does not
     /// flash the neighbouring photo.
     private var pendingStep: (delta: Int, timer: Task<Void, Never>)?
-    /// Long enough for a normal double-click; the system's own limit (0.5 s by
-    /// default) would make every step feel slow.
-    private static let stepDelay: TimeInterval = 0.3
+    /// Measured from the press. Covers a brisk double-click; the system's own
+    /// limit (0.5 s by default) would make every step feel slow.
+    private static let stepDelay: TimeInterval = 0.22
+    /// Clicks this soon after a step are clicking through photos: no wait.
+    private static let steppingPause: TimeInterval = 1
+    private var lastStepTime: TimeInterval = 0
     /// What the last click stepped by (0 = nothing): a double-click slower
     /// than `stepDelay` takes back the step its first click made.
     private var lastStep = 0
@@ -223,6 +225,10 @@ final class SingleImageNSView: NSView {
             _ = onStep?(step)
             return
         }
+        guard pressTime - lastStepTime > Self.steppingPause else {
+            self.step(step)
+            return
+        }
         let delay = min(NSEvent.doubleClickInterval, Self.stepDelay)
             - (ProcessInfo.processInfo.systemUptime - pressTime)
         pendingStep = (step, Task { [weak self] in
@@ -235,7 +241,12 @@ final class SingleImageNSView: NSView {
     private func performPendingStep() {
         guard let step = pendingStep?.delta else { return }
         cancelPendingStep()
-        if onStep?(step) == true { lastStep = step }
+        self.step(step)
+    }
+
+    private func step(_ delta: Int) {
+        lastStepTime = ProcessInfo.processInfo.systemUptime
+        if onStep?(delta) == true { lastStep = delta }
     }
 
     private func cancelPendingStep() {
